@@ -41,11 +41,11 @@
             <!-- 搜尋與篩選列 -->
             <div class="bg-white p-3 rounded-lg shadow-sm space-y-2">
                 <div class="flex gap-2">
-                    <input type="text" id="searchInput" oninput="renderProducts()" placeholder="🔍 搜尋 Product Code 或貨品名稱 (例: Skippy / 贈品)..." class="border rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:border-red-600">
+                    <input type="text" id="searchInput" oninput="renderProducts()" placeholder="🔍 搜尋 Product Code 或貨品名稱 (例: Skippy / $1區 / 贈品)..." class="border rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:border-red-600">
                     <button onclick="clearSearch()" class="bg-gray-100 text-gray-600 px-3 rounded-lg text-xs font-bold whitespace-nowrap">清除</button>
                 </div>
                 <div class="flex justify-between items-center text-xs text-gray-500 pt-1">
-                    <span>共 29 項固定貨品 · 揀職員後按 <b>確認更新</b> 儲存</span>
+                    <span>共 36 項固定貨品 · 只接受整數（不可負數／小數）</span>
                     <label class="flex items-center gap-1 cursor-pointer select-none font-medium text-gray-700">
                         <input type="checkbox" id="filterPendingOnly" onchange="renderProducts()" class="rounded text-red-600">
                         只看未確認 (<span id="pendingCountBadge">0</span>)
@@ -176,7 +176,7 @@
         ];
 
         // ==========================================
-        // 3. 固定 29 款產品主檔
+        // 3. 更新後固定 36 款產品主檔
         // ==========================================
         const FIXED_ITEMS = [
             { id: "item_01", code: "HF-SK-72101M", name: "Skippy Chunky 340g", perBox: 12, unit: "件" },
@@ -185,7 +185,7 @@
             { id: "item_04", code: "PF-02", name: "PF Goldfish Parmesan Crackers 綠色魚", perBox: 24, unit: "件" },
             { id: "item_05", code: "PF-03", name: "PF Goldfish Original Crackers 藍色魚", perBox: 24, unit: "件" },
             { id: "item_06", code: "HF-SP-14173", name: "SPAM Hickory Smoke Flavored Luncheon Meat 340g", perBox: 12, unit: "件" },
-            { id: "item_07", code: "HF-SP-16900", name: "SPAM Oven Roasted Turkey Luncheon Meat 340g", perBox: 12, unit: "件" },
+            { id: "item_07", code: "HF-SP-16900", name: "SPAM 火雞 Oven Roasted Turkey Luncheon Meat 340g", perBox: 12, unit: "件" },
             { id: "item_08", code: "SOH-09", name: "Pretzel Pieces Cheddar Cheese 11.25oz 芝士", perBox: 12, unit: "件" },
             { id: "item_09", code: "SOH-07", name: "Pretzel Pieces Honey Mustard and Onion 11.25oz", perBox: 12, unit: "件" },
             { id: "item_10", code: "HF-HO-70527", name: "Hormel 藍罐午餐肉 198g", perBox: 24, unit: "件" },
@@ -198,16 +198,24 @@
             { id: "item_17", code: "HF-HO-75486", name: "Hormel Beef Jerky Black Pepper Flavor 35g 黑椒", perBox: 36, unit: "件" },
             { id: "item_18", code: "HF-HO-75065", name: "SINGLE SPAM- Classic (box) 經典", perBox: 3, unit: "盒" },
             { id: "item_19", code: "HF-HO-75064", name: "SINGLE SPAM- Lite (box) 清淡味", perBox: 3, unit: "盒" },
-            { id: "item_20", code: "GS-CPB-68000", name: "Chips Boy Potato Chips Original 60g 原味", perBox: 15, unit: "件" },
-            { id: "item_21", code: "GS-CPB-68001", name: "Chips Boy Potato Chips Wasabi 60g 芥末", perBox: 15, unit: "件" },
-            { id: "item_22", code: "GS-CPB-68002", name: "Chips Boy Potato Chips Cheese 60g 芝士", perBox: 15, unit: "件" },
-            { id: "item_23", code: "GS-CPB-68003", name: "Chips Boy Potato Chips Truffle 60g 黑松露", perBox: 15, unit: "件" },
-            { id: "item_24", code: "SC-STL-63217", name: "Sun Tung Lok Abalone Soup with Duck Feet 400g 玉掌", perBox: 25, unit: "件" },
-            { id: "item_25", code: "SC-STL-63218", name: "Sun Tung Lok Abalone Soup with Pork Ribs 400g 排骨", perBox: 25, unit: "件" },
-            { id: "item_26", code: "EUL", name: "Eulong 454g", perBox: 12, unit: "件" },
-            { id: "item_27", code: "GIFT-01", name: "SINGLE SPAM 散包 - classic", perBox: null, unit: "片", isGift: true },
-            { id: "item_28", code: "GIFT-02", name: "SINGLE SPAM 散包 - Lite", perBox: null, unit: "片", isGift: true },
-            { id: "item_29", code: "GIFT-03", name: "新同樂鮑汁花菇鵝掌 300克", perBox: 25, unit: "件", isGift: true }
+            { id: "item_20", code: "GS-CPB-68000", name: "Chips Boy Potato Chips 原味 Original 60g", perBox: 15, unit: "件" },
+            { id: "item_21", code: "GS-CPB-68001", name: "Chips Boy Potato Chips 芥末 Wasabi 60g", perBox: 15, unit: "件" },
+            { id: "item_22", code: "GS-CPB-68002", name: "Chips Boy Potato Chips 芝士 Cheese 60g", perBox: 15, unit: "件" },
+            { id: "item_23", code: "GS-CPB-68003", name: "Chips Boy Potato Chips 黑松露 Truffle 60g", perBox: 15, unit: "件" },
+            { id: "item_24", code: "SC-STL-13330", name: "STL 鵝掌 Goose Paws&Dried Mushroom w/Abalone sauce 300g", perBox: 25, unit: "件" },
+            { id: "item_25", code: "SC-STL-13332", name: "STL 鮑魚花膠土雞 Chicken Soup with Abalone & Fish Maw 400g", perBox: 25, unit: "件" },
+            { id: "item_26", code: "SC-STL-13333", name: "STL 鮑魚花膠人參雞 Ginseng Chicken soup w/Abalone & Fish Maw 400g", perBox: 25, unit: "件" },
+            { id: "item_27", code: "SC-STL-63217", name: "STL玉掌 Abalone Soup with Duck Feet 400g", perBox: 25, unit: "件" },
+            { id: "item_28", code: "SC-STL-63218", name: "STL 鮑魚排骨 Abalone Soup with Pork Ribs 400g", perBox: 25, unit: "件" },
+            { id: "item_29", code: "KG-HS-41101N", name: "黑五珍", perBox: 12, unit: "件" },
+            { id: "item_30", code: "KG-HS-41103N", name: "山藥黑豆茶", perBox: 12, unit: "件" },
+            { id: "item_31", code: "EUL-EL-30105", name: "Eulong 元朗 454g", perBox: 12, unit: "件" },
+            { id: "item_32", code: "$1區", name: "(12 - 19 Dec) STL 鵝掌 - 30件", perBox: 25, unit: "件", isPromo: true },
+            { id: "item_33", code: "$1區", name: "(20 - 27 Dec) STL 鮑魚排骨湯 - 30件", perBox: 25, unit: "件", isPromo: true },
+            { id: "item_34", code: "$1區", name: "(28 Dec - 4 Jan) Chips Boy Potato Chips原味 - 60件", perBox: 15, unit: "件", isPromo: true },
+            { id: "item_35", code: "贈品", name: "(贈品) SINGLE SPAM 散包 - classic", perBox: null, unit: "片", isGift: true },
+            { id: "item_36", code: "贈品", name: "(贈品) SINGLE SPAM 散包 - Lite", perBox: null, unit: "片", isGift: true },
+            { id: "item_37", code: "贈品", name: "(贈品) STL 鵝掌", perBox: 25, unit: "件", isGift: true }
         ];
 
         let defaultStaff = localStorage.getItem('hkbpe_staff_name') || '';
@@ -216,6 +224,16 @@
         let stockMap = {};
         let allLogsList = [];
         let draftInputs = {};
+
+        // 清理輸入：只保留非負整數（移除負號、小數點及非數字）
+        function sanitizeNonNegativeIntInput(el) {
+            if (!el) return '';
+            const cleaned = el.value.replace(/[^0-9]/g, '');
+            if (el.value !== cleaned) {
+                el.value = cleaned;
+            }
+            return cleaned;
+        }
 
         function buildStaffOptionsHtml(selectedVal) {
             let html = `<option value="">-- 揀職員 --</option>`;
@@ -248,7 +266,7 @@
             defaultStaff = val;
             localStorage.setItem('hkbpe_staff_name', defaultStaff);
             batchStaff = val;
-            rowStaffMap = {}; // 轉揀預設職員時，所有卡片一齊跟隨最新預設職員
+            rowStaffMap = {};
             syncAllStaffDropdowns();
         }
 
@@ -276,12 +294,13 @@
         function getMergedItems() {
             return FIXED_ITEMS.map((base, idx) => {
                 const cloud = stockMap[base.id] || {};
-                const displayCode = base.isGift ? "贈品" : base.code;
+                const rawStock = Number(cloud.stock);
+                const validStock = Number.isInteger(rawStock) && rawStock >= 0 ? rawStock : Math.max(0, Math.floor(rawStock) || 0);
                 return {
                     ...base,
                     order: idx + 1,
-                    displayCode: displayCode,
-                    stock: Number(cloud.stock) || 0,
+                    displayCode: base.code,
+                    stock: validStock,
                     lastStaff: cloud.lastStaff || "-",
                     lastDate: cloud.lastDate || "",
                     lastTime: cloud.lastTime || ""
@@ -302,8 +321,9 @@
                         const migrated = {};
                         FIXED_ITEMS.forEach(item => {
                             if (oldVal[item.id]) {
+                                const s = Math.max(0, Math.floor(Number(oldVal[item.id].stock) || 0));
                                 migrated[item.id] = {
-                                    stock: Number(oldVal[item.id].stock) || 0,
+                                    stock: s,
                                     lastStaff: oldVal[item.id].lastStaff || "-",
                                     lastDate: oldVal[item.id].lastDate || "",
                                     lastTime: oldVal[item.id].lastTime || ""
@@ -341,14 +361,14 @@
             const boxEl = document.getElementById(`box-${id}`);
             const looseEl = document.getElementById(`loose-${id}`);
 
-            const boxStr = boxEl ? boxEl.value : '';
-            const looseStr = looseEl ? looseEl.value : '';
+            const boxStr = sanitizeNonNegativeIntInput(boxEl);
+            const looseStr = sanitizeNonNegativeIntInput(looseEl);
 
             if (boxStr === '' && looseStr === '') {
                 delete draftInputs[id];
             } else {
-                const boxes = parseInt(boxStr) || 0;
-                const loose = parseInt(looseStr) || 0;
+                const boxes = boxStr === '' ? 0 : parseInt(boxStr, 10);
+                const loose = looseStr === '' ? 0 : parseInt(looseStr, 10);
                 const perBox = item.perBox || 0;
                 const total = Math.max(0, (boxes * perBox) + loose);
                 draftInputs[id] = { boxes: boxStr, loose: looseStr, total: total };
@@ -364,11 +384,11 @@
             const cardEl = document.getElementById(`card-${id}`);
             if (!baseItem || !previewEl || !btnEl || !cardEl) return;
 
-            const prev = Number(stockMap[id]?.stock) || 0;
+            const prev = Math.max(0, Math.floor(Number(stockMap[id]?.stock) || 0));
             const draft = draftInputs[id];
 
             if (!draft) {
-                previewEl.innerHTML = `<span class="text-gray-400">輸入數量後揀職員按確認更新</span>`;
+                previewEl.innerHTML = `<span class="text-gray-400">輸入整數後揀職員按確認更新</span>`;
                 btnEl.disabled = true;
                 btnEl.className = "bg-gray-300 text-gray-500 font-bold px-3 py-1.5 rounded-lg text-xs sm:text-sm cursor-not-allowed whitespace-nowrap";
                 cardEl.classList.remove('ring-2', 'ring-amber-500', 'bg-amber-50/40');
@@ -395,10 +415,19 @@
             document.getElementById('batchSaveBar').classList.toggle('hidden', count === 0);
         }
 
+        function isValidDraftTotal(draft) {
+            return draft && Number.isInteger(draft.total) && draft.total >= 0;
+        }
+
         function confirmSingleUpdate(id) {
             const draft = draftInputs[id];
             const baseItem = FIXED_ITEMS.find(p => p.id === id);
             if (!draft || !baseItem) return;
+
+            if (!isValidDraftTotal(draft)) {
+                alert("數量只能輸入 0 或正整數，不可輸入負數或小數點！");
+                return;
+            }
 
             const rowSel = document.getElementById(`staff-${id}`);
             const chosenStaff = (rowSel && rowSel.value) || rowStaffMap[id] || defaultStaff;
@@ -418,6 +447,13 @@
         function confirmAllDrafts() {
             const ids = Object.keys(draftInputs);
             if (ids.length === 0) return;
+
+            for (const id of ids) {
+                if (!isValidDraftTotal(draftInputs[id])) {
+                    alert("有項目數量無效，請確保只輸入 0 或正整數！");
+                    return;
+                }
+            }
 
             const batchSel = document.getElementById('batchStaffSelect');
             const chosenBatchStaff = (batchSel && batchSel.value) || batchStaff || defaultStaff;
@@ -451,18 +487,17 @@
         }
 
         function saveStockRecord(baseItem, draft, staff) {
-            const prevStock = Number(stockMap[baseItem.id]?.stock) || 0;
-            const newStock = draft.total;
+            const prevStock = Math.max(0, Math.floor(Number(stockMap[baseItem.id]?.stock) || 0));
+            const newStock = Math.max(0, Math.floor(Number(draft.total) || 0));
             const diff = newStock - prevStock;
             const diffStr = diff >= 0 ? `+${diff}` : `${diff}`;
             const dateStr = getTodayStr();
             const timeStr = getNowTimeStr();
-            const displayCode = baseItem.isGift ? "贈品" : baseItem.code;
 
             let breakdown = "";
             if (baseItem.perBox && draft.boxes !== '') {
-                const b = parseInt(draft.boxes) || 0;
-                const l = parseInt(draft.loose) || 0;
+                const b = parseInt(draft.boxes, 10) || 0;
+                const l = draft.loose === '' ? 0 : (parseInt(draft.loose, 10) || 0);
                 breakdown = ` [${b}箱+${l}${baseItem.unit}]`;
             }
 
@@ -480,7 +515,7 @@
                 time: timeStr,
                 staff: staff,
                 itemId: baseItem.id,
-                itemCode: displayCode,
+                itemCode: baseItem.code,
                 itemName: baseItem.name,
                 unit: baseItem.unit,
                 delta: diff,
@@ -498,7 +533,7 @@
             const filtered = items.filter(item => {
                 if (pendingOnly && !draftInputs[item.id]) return false;
                 if (!keyword) return true;
-                const matchCode = (item.displayCode || '').toLowerCase().includes(keyword) || (item.code || '').toLowerCase().includes(keyword);
+                const matchCode = (item.code || '').toLowerCase().includes(keyword);
                 const matchName = (item.name || '').toLowerCase().includes(keyword);
                 return matchCode || matchName;
             });
@@ -514,15 +549,24 @@
                 const draft = draftInputs[item.id];
                 const hasPerBox = item.perBox && item.perBox > 0;
                 const isGift = !!item.isGift;
+                const isPromo = !!item.isPromo;
                 const currentRowStaff = rowStaffMap[item.id] !== undefined ? rowStaffMap[item.id] : defaultStaff;
+
+                let borderClass = 'border-red-700';
+                let badgeClass = 'bg-gray-100 text-gray-700';
+                if (isGift) {
+                    borderClass = 'border-purple-600';
+                    badgeClass = 'bg-purple-100 text-purple-800';
+                } else if (isPromo) {
+                    borderClass = 'border-orange-500';
+                    badgeClass = 'bg-orange-100 text-orange-800';
+                }
 
                 const card = document.createElement('div');
                 card.id = `card-${item.id}`;
-                card.className = `bg-white p-3.5 rounded-lg shadow-sm border-l-4 transition-all ${
-                    isGift ? 'border-purple-600' : 'border-red-700'
-                } ${draft ? 'ring-2 ring-amber-500 bg-amber-50/40' : ''}`;
+                card.className = `bg-white p-3.5 rounded-lg shadow-sm border-l-4 transition-all ${borderClass} ${draft ? 'ring-2 ring-amber-500 bg-amber-50/40' : ''}`;
 
-                let previewHtml = `<span class="text-gray-400">輸入數量後揀職員按確認更新</span>`;
+                let previewHtml = `<span class="text-gray-400">輸入整數後揀職員按確認更新</span>`;
                 if (draft) {
                     const diff = draft.total - item.stock;
                     const diffText = diff > 0 ? `+${diff}` : `${diff}`;
@@ -534,7 +578,7 @@
                     <div class="flex justify-between items-start gap-2 mb-2.5">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
-                                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded ${isGift ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-700'}">
+                                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded ${badgeClass}">
                                     ${item.displayCode}
                                 </span>
                                 <span class="text-xs font-medium text-gray-600 bg-gray-50 border px-1.5 py-0.5 rounded">
@@ -554,8 +598,9 @@
                         ${hasPerBox ? `
                         <div class="w-20 sm:w-24">
                             <label class="block text-[11px] text-gray-500 mb-0.5">箱數 (×${item.perBox})</label>
-                            <input type="number" min="0" inputmode="numeric" id="box-${item.id}"
+                            <input type="number" min="0" step="1" inputmode="numeric" id="box-${item.id}"
                                 value="${draft ? draft.boxes : ''}"
+                                onkeydown="if(['-','.','e','E','+'].includes(event.key)) event.preventDefault();"
                                 oninput="onDraftChange('${item.id}')"
                                 placeholder="0"
                                 class="border rounded-lg px-2 py-1.5 w-full text-sm bg-white focus:border-red-600 focus:outline-none">
@@ -563,10 +608,11 @@
                         ` : ''}
                         <div class="flex-1 min-w-[90px]">
                             <label class="block text-[11px] text-gray-500 mb-0.5">${hasPerBox ? `散件 (${item.unit})` : `實點數量 (${item.unit})`}</label>
-                            <input type="number" min="0" inputmode="numeric" id="loose-${item.id}"
+                            <input type="number" min="0" step="1" inputmode="numeric" id="loose-${item.id}"
                                 value="${draft ? draft.loose : ''}"
+                                onkeydown="if(['-','.','e','E','+'].includes(event.key)) event.preventDefault();"
                                 oninput="onDraftChange('${item.id}')"
-                                placeholder="輸入實數"
+                                placeholder="輸入整數"
                                 class="border rounded-lg px-2.5 py-1.5 w-full text-sm bg-white focus:border-red-600 focus:outline-none">
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
@@ -742,3 +788,4 @@
     </script>
 </body>
 </html>
+```[cite: 5]
