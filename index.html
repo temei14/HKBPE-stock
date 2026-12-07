@@ -66,10 +66,13 @@
                     <h2 class="font-bold text-gray-800">每日貨量加減 Summary</h2>
                     <p class="text-xs text-gray-500">已確認儲存之點貨與補貨紀錄</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <input type="date" id="summaryDate" onchange="renderAllSummary()" class="border rounded px-2 py-1.5 text-sm bg-gray-50">
-                    <button onclick="exportCSV()" class="bg-green-600 text-white px-3 py-1.5 rounded text-sm font-bold shadow">
-                        📥 匯出 CSV
+                    <button onclick="exportMovementCSV()" class="bg-green-600 active:bg-green-700 text-white px-3 py-1.5 rounded text-xs sm:text-sm font-bold shadow">
+                        📥 匯出加減 Summary
+                    </button>
+                    <button onclick="exportTotalStockCSV()" class="bg-blue-600 active:bg-blue-700 text-white px-3 py-1.5 rounded text-xs sm:text-sm font-bold shadow">
+                        📋 匯出今日貨量總數
                     </button>
                 </div>
             </div>
@@ -209,7 +212,7 @@
 
         let defaultStaff = localStorage.getItem('hkbpe_staff_name') || '';
         let batchStaff = localStorage.getItem('hkbpe_staff_name') || '';
-        let rowStaffMap = {}; // 每項貨品各自揀嘅職員 { [id]: string }
+        let rowStaffMap = {};
         let stockMap = {};
         let allLogsList = [];
         let draftInputs = {};
@@ -223,27 +226,30 @@
             return html;
         }
 
-        function initStaffDropdowns() {
+        function syncAllStaffDropdowns() {
             const headerSel = document.getElementById('headerStaffSelect');
-            headerSel.innerHTML = buildStaffOptionsHtml(defaultStaff);
+            if (headerSel) {
+                headerSel.innerHTML = buildStaffOptionsHtml(defaultStaff);
+            }
             const batchSel = document.getElementById('batchStaffSelect');
-            batchSel.innerHTML = buildStaffOptionsHtml(batchStaff);
+            if (batchSel) {
+                batchSel.innerHTML = buildStaffOptionsHtml(batchStaff);
+            }
+            FIXED_ITEMS.forEach(item => {
+                const rowSel = document.getElementById(`staff-${item.id}`);
+                if (rowSel) {
+                    const effectiveVal = rowStaffMap[item.id] !== undefined ? rowStaffMap[item.id] : defaultStaff;
+                    rowSel.innerHTML = buildStaffOptionsHtml(effectiveVal);
+                }
+            });
         }
 
         function onHeaderStaffChange(val) {
             defaultStaff = val;
             localStorage.setItem('hkbpe_staff_name', defaultStaff);
             batchStaff = val;
-            const batchSel = document.getElementById('batchStaffSelect');
-            if (batchSel) batchSel.value = val;
-
-            // 同步更新所有尚未自訂職員嘅行
-            Object.keys(draftInputs).forEach(id => {
-                if (!rowStaffMap[id]) {
-                    const rowSel = document.getElementById(`staff-${id}`);
-                    if (rowSel) rowSel.value = val;
-                }
-            });
+            rowStaffMap = {}; // 轉揀預設職員時，所有卡片一齊跟隨最新預設職員
+            syncAllStaffDropdowns();
         }
 
         function onRowStaffChange(id, val) {
@@ -346,11 +352,6 @@
                 const perBox = item.perBox || 0;
                 const total = Math.max(0, (boxes * perBox) + loose);
                 draftInputs[id] = { boxes: boxStr, loose: looseStr, total: total };
-                if (!rowStaffMap[id] && defaultStaff) {
-                    rowStaffMap[id] = defaultStaff;
-                    const rowSel = document.getElementById(`staff-${id}`);
-                    if (rowSel) rowSel.value = defaultStaff;
-                }
             }
             updatePendingUI();
             updateCardPreview(id);
@@ -513,7 +514,7 @@
                 const draft = draftInputs[item.id];
                 const hasPerBox = item.perBox && item.perBox > 0;
                 const isGift = !!item.isGift;
-                const currentRowStaff = rowStaffMap[item.id] || defaultStaff || "";
+                const currentRowStaff = rowStaffMap[item.id] !== undefined ? rowStaffMap[item.id] : defaultStaff;
 
                 const card = document.createElement('div');
                 card.id = `card-${item.id}`;
@@ -699,26 +700,44 @@
             }
         }
 
-        function exportCSV() {
-            const selectedDate = document.getElementById('summaryDate').value || getTodayStr();
-            const dayLogs = allLogsList.filter(l => l.date === selectedDate);
-            let csvContent = "\uFEFF日期,時間,點貨職員,Product Code,貨品名稱,加減數量,操作明細,結餘數量\n";
-            dayLogs.forEach(row => {
-                csvContent += `"${row.date}","${row.time}","${row.staff}","${row.itemCode || ''}","${row.itemName}","${row.delta}","${row.detail}","${row.balance}"\n`;
-            });
+        function downloadCSVFile(csvContent, filename) {
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.setAttribute("href", url);
-            link.setAttribute("download", `StockMovement_${selectedDate}.csv`);
+            link.setAttribute("download", filename);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        function exportMovementCSV() {
+            const selectedDate = document.getElementById('summaryDate').value || getTodayStr();
+            const dayLogs = allLogsList.filter(l => l.date === selectedDate);
+            let csvContent = "\uFEFF日期,時間,點貨職員,Product Code,貨品名稱,加減數量,操作明細,當時結餘\n";
+            dayLogs.forEach(row => {
+                csvContent += `"${row.date}","${row.time}","${row.staff}","${row.itemCode || ''}","${row.itemName}","${row.delta}","${row.detail}","${row.balance}"\n`;
+            });
+            downloadCSVFile(csvContent, `StockMovement_${selectedDate}.csv`);
+        }
+
+        function exportTotalStockCSV() {
+            const reportDate = document.getElementById('summaryDate').value || getTodayStr();
+            const items = getMergedItems();
+            let csvContent = "\uFEFF日期,Product Code,貨品名稱,每箱數量,當刻最後總數,單位,最後修改職員,最後修改時間\n";
+            items.forEach(item => {
+                const perBoxVal = item.perBox ? item.perBox : "NA";
+                const lastTimeFull = item.lastDate ? `${item.lastDate} ${item.lastTime}` : "";
+                csvContent += `"${reportDate}","${item.displayCode}","${item.name}","${perBoxVal}","${item.stock}","${item.unit}","${item.lastStaff}","${lastTimeFull}"\n`;
+            });
+            downloadCSVFile(csvContent, `CurrentStock_${reportDate}.csv`);
         }
 
         window.onload = () => {
             document.getElementById('summaryDate').value = getTodayStr();
-            initStaffDropdowns();
+            syncAllStaffDropdowns();
+            renderProducts();
         };
     </script>
 </body>
