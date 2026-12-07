@@ -9,19 +9,17 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 </head>
-<body class="bg-gray-100 text-gray-800 font-sans pb-24">
+<body class="bg-gray-100 text-gray-800 font-sans pb-28">
 
     <!-- 頂部導航與職員設定 -->
     <header class="bg-red-700 text-white p-3.5 sticky top-0 z-20 shadow-md">
-        <div class="flex justify-between items-center max-w-2xl mx-auto">
-            <h1 class="text-base sm:text-lg font-bold">🎪 工展會點貨系統</h1>
-            <div class="flex items-center gap-2">
-                <button onclick="resetDefaultCatalog()" class="bg-red-900/70 hover:bg-red-900 px-2.5 py-1 rounded text-xs border border-red-400/50" title="重新載入預設29款產品">
-                    🔄 同步清單
-                </button>
-                <button onclick="changeStaff()" class="bg-red-800 px-3 py-1 rounded text-sm border border-red-400 font-medium">
-                    👤 <span id="currentStaffDisplay">未設定職員</span> ✎
-                </button>
+        <div class="flex justify-between items-center max-w-2xl mx-auto gap-2">
+            <h1 class="text-base sm:text-lg font-bold truncate">🎪 工展會點貨系統</h1>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-xs text-red-100 hidden sm:inline">預設職員:</span>
+                <select id="headerStaffSelect" onchange="onHeaderStaffChange(this.value)" class="bg-red-800 text-white text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded border border-red-400 focus:outline-none">
+                    <option value="">-- 揀職員 --</option>
+                </select>
             </div>
         </div>
     </header>
@@ -47,17 +45,17 @@
                     <button onclick="clearSearch()" class="bg-gray-100 text-gray-600 px-3 rounded-lg text-xs font-bold whitespace-nowrap">清除</button>
                 </div>
                 <div class="flex justify-between items-center text-xs text-gray-500 pt-1">
-                    <span>💡 輸入「箱數」或「件數」後，按 <b>確認更新</b> 才會儲存</span>
+                    <span>共 29 項固定貨品 · 揀職員後按 <b>確認更新</b> 儲存</span>
                     <label class="flex items-center gap-1 cursor-pointer select-none font-medium text-gray-700">
                         <input type="checkbox" id="filterPendingOnly" onchange="renderProducts()" class="rounded text-red-600">
-                        只看未確認修改 (<span id="pendingCountBadge">0</span>)
+                        只看未確認 (<span id="pendingCountBadge">0</span>)
                     </label>
                 </div>
             </div>
 
             <!-- 貨品列表容器 -->
             <div id="productList" class="space-y-3">
-                <p class="text-center text-gray-400 py-8">正在載入雲端貨存資料...</p>
+                <p class="text-center text-gray-400 py-8">正在載入固定貨品清單與庫存...</p>
             </div>
         </section>
 
@@ -99,7 +97,7 @@
                     <table class="w-full text-left text-xs sm:text-sm">
                         <thead class="bg-gray-100 text-gray-600">
                             <tr>
-                                <th class="p-2.5">Code / 貨品名稱</th>
+                                <th class="p-2.5">Product Code / 貨品名稱</th>
                                 <th class="p-2.5 text-right">增加(+)</th>
                                 <th class="p-2.5 text-right">減少(-)</th>
                                 <th class="p-2.5 text-right">淨變動</th>
@@ -122,14 +120,16 @@
 
     <!-- 底部浮動批次確認列 (有未儲存項目時自動出現) -->
     <div id="batchSaveBar" class="hidden fixed bottom-0 left-0 right-0 bg-amber-600 text-white p-3 shadow-lg z-30">
-        <div class="max-w-2xl mx-auto flex justify-between items-center gap-3">
+        <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
             <div class="text-sm">
                 <span class="font-bold">⚠️ 有 <span id="batchCountText">0</span> 項修改尚未儲存</span>
-                <span class="block text-xs text-amber-100">按確認才會寫入雲端與 Summary</span>
             </div>
-            <div class="flex gap-2">
-                <button onclick="discardAllDrafts()" class="bg-amber-800 px-3 py-2 rounded-lg text-xs font-bold">取消全部</button>
-                <button onclick="confirmAllDrafts()" class="bg-white text-amber-800 px-4 py-2 rounded-lg text-sm font-black shadow">
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <select id="batchStaffSelect" onchange="onBatchStaffChange(this.value)" class="bg-white text-gray-900 font-bold px-2.5 py-2 rounded-lg text-xs sm:text-sm border border-amber-300">
+                    <option value="">-- 揀職員 --</option>
+                </select>
+                <button onclick="discardAllDrafts()" class="bg-amber-800 px-3 py-2 rounded-lg text-xs font-bold">取消</button>
+                <button onclick="confirmAllDrafts()" class="bg-white text-amber-800 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-black shadow">
                     ✔ 全部確認更新
                 </button>
             </div>
@@ -154,9 +154,28 @@
         const db = firebase.database();
 
         // ==========================================
-        // 2. 附圖完整 29 款產品主檔
+        // 2. 職員下拉名單
         // ==========================================
-        const DEFAULT_CATALOG = [
+        const STAFF_LIST = [
+            "Ada",
+            "Alvin",
+            "Betty",
+            "Bonnie",
+            "Candy",
+            "Cuby",
+            "Connie",
+            "Jason",
+            "Kevin",
+            "May",
+            "Sabrina",
+            "Sam",
+            "Yoda"
+        ];
+
+        // ==========================================
+        // 3. 固定 29 款產品主檔
+        // ==========================================
+        const FIXED_ITEMS = [
             { id: "item_01", code: "HF-SK-72101M", name: "Skippy Chunky 340g", perBox: 12, unit: "件" },
             { id: "item_02", code: "HF-SK-72201M", name: "Skippy Creamy 340g", perBox: 12, unit: "件" },
             { id: "item_03", code: "HF-SK-72300", name: "Skippy Creamy 340g Chocolate", perBox: 12, unit: "件" },
@@ -183,16 +202,57 @@
             { id: "item_24", code: "SC-STL-63217", name: "Sun Tung Lok Abalone Soup with Duck Feet 400g 玉掌", perBox: 25, unit: "件" },
             { id: "item_25", code: "SC-STL-63218", name: "Sun Tung Lok Abalone Soup with Pork Ribs 400g 排骨", perBox: 25, unit: "件" },
             { id: "item_26", code: "EUL", name: "Eulong 454g", perBox: 12, unit: "件" },
-            { id: "item_27", code: "GIFT-01", code: "SINGLE SPAM 散包 - classic", perBox: null, unit: "片", isGift: true },
-            { id: "item_28", code: "GIFT-02", code: "SINGLE SPAM 散包 - Lite", perBox: null, unit: "片", isGift: true },
-            { id: "item_29", code: "GIFT-03", code: "新同樂鮑汁花菇鵝掌 300克", perBox: 25, unit: "件", isGift: true }
+            { id: "item_27", code: "GIFT-01", name: "SINGLE SPAM 散包 - classic", perBox: null, unit: "片", isGift: true },
+            { id: "item_28", code: "GIFT-02", name: "SINGLE SPAM 散包 - Lite", perBox: null, unit: "片", isGift: true },
+            { id: "item_29", code: "GIFT-03", name: "新同樂鮑汁花菇鵝掌 300克", perBox: 25, unit: "件", isGift: true }
         ];
 
-        let staffName = localStorage.getItem('hkbpe_staff_name') || '';
-        let productsData = {};
+        let defaultStaff = localStorage.getItem('hkbpe_staff_name') || '';
+        let batchStaff = localStorage.getItem('hkbpe_staff_name') || '';
+        let rowStaffMap = {}; // 每項貨品各自揀嘅職員 { [id]: string }
+        let stockMap = {};
         let allLogsList = [];
-        let draftInputs = {}; // 暫存未按「確認更新」的數字 { [id]: { boxes: '', loose: '', total: number } }
-        let isInitialized = false;
+        let draftInputs = {};
+
+        function buildStaffOptionsHtml(selectedVal) {
+            let html = `<option value="">-- 揀職員 --</option>`;
+            STAFF_LIST.forEach(name => {
+                const sel = name === selectedVal ? 'selected' : '';
+                html += `<option value="${name}" ${sel}>${name}</option>`;
+            });
+            return html;
+        }
+
+        function initStaffDropdowns() {
+            const headerSel = document.getElementById('headerStaffSelect');
+            headerSel.innerHTML = buildStaffOptionsHtml(defaultStaff);
+            const batchSel = document.getElementById('batchStaffSelect');
+            batchSel.innerHTML = buildStaffOptionsHtml(batchStaff);
+        }
+
+        function onHeaderStaffChange(val) {
+            defaultStaff = val;
+            localStorage.setItem('hkbpe_staff_name', defaultStaff);
+            batchStaff = val;
+            const batchSel = document.getElementById('batchStaffSelect');
+            if (batchSel) batchSel.value = val;
+
+            // 同步更新所有尚未自訂職員嘅行
+            Object.keys(draftInputs).forEach(id => {
+                if (!rowStaffMap[id]) {
+                    const rowSel = document.getElementById(`staff-${id}`);
+                    if (rowSel) rowSel.value = val;
+                }
+            });
+        }
+
+        function onRowStaffChange(id, val) {
+            rowStaffMap[id] = val;
+        }
+
+        function onBatchStaffChange(val) {
+            batchStaff = val;
+        }
 
         function getTodayStr() {
             const now = new Date();
@@ -207,74 +267,60 @@
             return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         }
 
-        function checkStaff() {
-            if (!staffName) {
-                changeStaff();
-            } else {
-                document.getElementById('currentStaffDisplay').innerText = staffName;
-            }
+        function getMergedItems() {
+            return FIXED_ITEMS.map((base, idx) => {
+                const cloud = stockMap[base.id] || {};
+                const displayCode = base.isGift ? "贈品" : base.code;
+                return {
+                    ...base,
+                    order: idx + 1,
+                    displayCode: displayCode,
+                    stock: Number(cloud.stock) || 0,
+                    lastStaff: cloud.lastStaff || "-",
+                    lastDate: cloud.lastDate || "",
+                    lastTime: cloud.lastTime || ""
+                };
+            });
         }
 
-        function changeStaff() {
-            const name = prompt("請輸入點貨職員名稱（例：Esther / Mary）：", staffName);
-            if (name && name.trim() !== "") {
-                staffName = name.trim();
-                localStorage.setItem('hkbpe_staff_name', staffName);
-                document.getElementById('currentStaffDisplay').innerText = staffName;
-            } else if (!staffName) {
-                alert("必須輸入職員名稱才能進行點貨記錄！");
-                changeStaff();
-            }
-        }
-
-        // 監聽雲端產品資料
-        db.ref('products').on('value', (snapshot) => {
+        db.ref('stocks').on('value', (snapshot) => {
             const val = snapshot.val();
-            if (!val && !isInitialized) {
-                isInitialized = true;
-                seedDefaultCatalog(false);
-                return;
+            if (val) {
+                stockMap = val;
+                renderProducts();
+                renderAllSummary();
+            } else {
+                db.ref('products').once('value', (oldSnap) => {
+                    const oldVal = oldSnap.val();
+                    if (oldVal) {
+                        const migrated = {};
+                        FIXED_ITEMS.forEach(item => {
+                            if (oldVal[item.id]) {
+                                migrated[item.id] = {
+                                    stock: Number(oldVal[item.id].stock) || 0,
+                                    lastStaff: oldVal[item.id].lastStaff || "-",
+                                    lastDate: oldVal[item.id].lastDate || "",
+                                    lastTime: oldVal[item.id].lastTime || ""
+                                };
+                            }
+                        });
+                        if (Object.keys(migrated).length > 0) {
+                            db.ref('stocks').set(migrated);
+                            return;
+                        }
+                    }
+                    stockMap = {};
+                    renderProducts();
+                    renderAllSummary();
+                });
             }
-            productsData = val || {};
-            renderProducts();
-            renderAllSummary();
         });
 
-        // 監聽日誌
         db.ref('logs').on('value', (snapshot) => {
             const val = snapshot.val() || {};
             allLogsList = Object.values(val);
             renderAllSummary();
         });
-
-        // 寫入預設 29 款產品
-        function seedDefaultCatalog(preserveExistingStock = true) {
-            const updates = {};
-            DEFAULT_CATALOG.forEach((p, idx) => {
-                const existing = productsData[p.id];
-                updates[p.id] = {
-                    order: idx + 1,
-                    code: p.isGift ? "贈品" : p.code,
-                    rawCode: p.code,
-                    name: p.name,
-                    perBox: p.perBox,
-                    unit: p.unit,
-                    isGift: !!p.isGift,
-                    stock: preserveExistingStock && existing ? (existing.stock || 0) : 0,
-                    lastStaff: preserveExistingStock && existing ? (existing.lastStaff || '-') : '-',
-                    lastDate: preserveExistingStock && existing ? (existing.lastDate || '') : '',
-                    lastTime: preserveExistingStock && existing ? (existing.lastTime || '') : ''
-                };
-            });
-            db.ref('products').set(updates);
-        }
-
-        function resetDefaultCatalog() {
-            if (confirm("確定要將產品清單同步更新為附圖的 29 款產品嗎？（會保留現有相同貨品的庫存數量）")) {
-                seedDefaultCatalog(true);
-                alert("已同步 29 款產品清單！");
-            }
-        }
 
         function clearSearch() {
             document.getElementById('searchInput').value = '';
@@ -282,9 +328,8 @@
             renderProducts();
         }
 
-        // 處理輸入框變動（僅暫存於畫面，未按確認前不寫入資料庫）
         function onDraftChange(id) {
-            const item = productsData[id];
+            const item = FIXED_ITEMS.find(p => p.id === id);
             if (!item) return;
 
             const boxEl = document.getElementById(`box-${id}`);
@@ -301,38 +346,44 @@
                 const perBox = item.perBox || 0;
                 const total = Math.max(0, (boxes * perBox) + loose);
                 draftInputs[id] = { boxes: boxStr, loose: looseStr, total: total };
+                if (!rowStaffMap[id] && defaultStaff) {
+                    rowStaffMap[id] = defaultStaff;
+                    const rowSel = document.getElementById(`staff-${id}`);
+                    if (rowSel) rowSel.value = defaultStaff;
+                }
             }
             updatePendingUI();
             updateCardPreview(id);
         }
 
         function updateCardPreview(id) {
-            const item = productsData[id];
+            const baseItem = FIXED_ITEMS.find(p => p.id === id);
             const previewEl = document.getElementById(`preview-${id}`);
             const btnEl = document.getElementById(`confirm-btn-${id}`);
             const cardEl = document.getElementById(`card-${id}`);
-            if (!item || !previewEl || !btnEl || !cardEl) return;
+            if (!baseItem || !previewEl || !btnEl || !cardEl) return;
 
+            const prev = Number(stockMap[id]?.stock) || 0;
             const draft = draftInputs[id];
+
             if (!draft) {
-                previewEl.innerHTML = `<span class="text-gray-400">輸入後按確認更新</span>`;
+                previewEl.innerHTML = `<span class="text-gray-400">輸入數量後揀職員按確認更新</span>`;
                 btnEl.disabled = true;
-                btnEl.className = "bg-gray-300 text-gray-500 font-bold px-4 py-2 rounded-lg text-sm cursor-not-allowed whitespace-nowrap";
+                btnEl.className = "bg-gray-300 text-gray-500 font-bold px-3 py-1.5 rounded-lg text-xs sm:text-sm cursor-not-allowed whitespace-nowrap";
                 cardEl.classList.remove('ring-2', 'ring-amber-500', 'bg-amber-50/40');
                 return;
             }
 
-            const prev = item.stock || 0;
             const diff = draft.total - prev;
             const diffText = diff > 0 ? `+${diff}` : `${diff}`;
             const diffColor = diff > 0 ? 'text-blue-600' : (diff < 0 ? 'text-red-600' : 'text-gray-600');
 
             previewEl.innerHTML = `
-                <span class="font-bold text-amber-800">待儲存：${draft.total} ${item.unit}</span>
+                <span class="font-bold text-amber-800">待儲存：${draft.total} ${baseItem.unit}</span>
                 <span class="font-bold ${diffColor} ml-1">(${diffText})</span>
             `;
             btnEl.disabled = false;
-            btnEl.className = "bg-red-700 active:bg-red-800 text-white font-bold px-4 py-2 rounded-lg text-sm shadow cursor-pointer whitespace-nowrap";
+            btnEl.className = "bg-red-700 active:bg-red-800 text-white font-bold px-3 py-1.5 rounded-lg text-xs sm:text-sm shadow cursor-pointer whitespace-nowrap";
             cardEl.classList.add('ring-2', 'ring-amber-500', 'bg-amber-50/40');
         }
 
@@ -343,33 +394,48 @@
             document.getElementById('batchSaveBar').classList.toggle('hidden', count === 0);
         }
 
-        // 單項「確認更新」寫入資料庫
         function confirmSingleUpdate(id) {
-            if (!staffName) return checkStaff();
             const draft = draftInputs[id];
-            const item = productsData[id];
-            if (!draft || !item) return;
+            const baseItem = FIXED_ITEMS.find(p => p.id === id);
+            if (!draft || !baseItem) return;
 
-            saveStockRecord(id, item, draft);
+            const rowSel = document.getElementById(`staff-${id}`);
+            const chosenStaff = (rowSel && rowSel.value) || rowStaffMap[id] || defaultStaff;
+            if (!chosenStaff) {
+                alert("請先喺「確認更新」旁邊揀選點貨職員名稱！");
+                if (rowSel) rowSel.focus();
+                return;
+            }
+
+            saveStockRecord(baseItem, draft, chosenStaff);
             delete draftInputs[id];
+            delete rowStaffMap[id];
             updatePendingUI();
             renderProducts();
         }
 
-        // 批次「全部確認更新」
         function confirmAllDrafts() {
-            if (!staffName) return checkStaff();
             const ids = Object.keys(draftInputs);
             if (ids.length === 0) return;
 
+            const batchSel = document.getElementById('batchStaffSelect');
+            const chosenBatchStaff = (batchSel && batchSel.value) || batchStaff || defaultStaff;
+            if (!chosenBatchStaff) {
+                alert("請先喺「全部確認更新」旁邊揀選點貨職員名稱！");
+                if (batchSel) batchSel.focus();
+                return;
+            }
+
             ids.forEach(id => {
                 const draft = draftInputs[id];
-                const item = productsData[id];
-                if (draft && item) {
-                    saveStockRecord(id, item, draft);
+                const baseItem = FIXED_ITEMS.find(p => p.id === id);
+                if (draft && baseItem) {
+                    const rowStaff = rowStaffMap[id] || chosenBatchStaff;
+                    saveStockRecord(baseItem, draft, rowStaff);
                 }
             });
             draftInputs = {};
+            rowStaffMap = {};
             updatePendingUI();
             renderProducts();
         }
@@ -377,31 +443,33 @@
         function discardAllDrafts() {
             if (confirm("確定要清除所有未儲存的輸入數字嗎？")) {
                 draftInputs = {};
+                rowStaffMap = {};
                 updatePendingUI();
                 renderProducts();
             }
         }
 
-        function saveStockRecord(id, item, draft) {
-            const prevStock = item.stock || 0;
+        function saveStockRecord(baseItem, draft, staff) {
+            const prevStock = Number(stockMap[baseItem.id]?.stock) || 0;
             const newStock = draft.total;
             const diff = newStock - prevStock;
             const diffStr = diff >= 0 ? `+${diff}` : `${diff}`;
             const dateStr = getTodayStr();
             const timeStr = getNowTimeStr();
+            const displayCode = baseItem.isGift ? "贈品" : baseItem.code;
 
             let breakdown = "";
-            if (item.perBox && draft.boxes !== '') {
+            if (baseItem.perBox && draft.boxes !== '') {
                 const b = parseInt(draft.boxes) || 0;
                 const l = parseInt(draft.loose) || 0;
-                breakdown = ` [${b}箱+${l}${item.unit}]`;
+                breakdown = ` [${b}箱+${l}${baseItem.unit}]`;
             }
 
-            const detailText = `點貨確認為 ${newStock} ${item.unit}${breakdown} (${diffStr})`;
+            const detailText = `點貨確認為 ${newStock} ${baseItem.unit}${breakdown} (${diffStr})`;
 
-            db.ref(`products/${id}`).update({
+            db.ref(`stocks/${baseItem.id}`).set({
                 stock: newStock,
-                lastStaff: staffName,
+                lastStaff: staff,
                 lastDate: dateStr,
                 lastTime: timeStr
             });
@@ -409,31 +477,27 @@
             db.ref('logs').push({
                 date: dateStr,
                 time: timeStr,
-                staff: staffName,
-                itemId: id,
-                itemCode: item.code,
-                itemName: item.name,
-                unit: item.unit,
+                staff: staff,
+                itemId: baseItem.id,
+                itemCode: displayCode,
+                itemName: baseItem.name,
+                unit: baseItem.unit,
                 delta: diff,
                 detail: detailText,
                 balance: newStock
             });
         }
 
-        // 渲染點貨卡片
         function renderProducts() {
             const container = document.getElementById('productList');
             const keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
             const pendingOnly = document.getElementById('filterPendingOnly').checked;
 
-            const items = Object.entries(productsData)
-                .map(([id, data]) => ({ id, ...data }))
-                .sort((a, b) => (a.order || 999) - (b.order || 999));
-
+            const items = getMergedItems();
             const filtered = items.filter(item => {
                 if (pendingOnly && !draftInputs[item.id]) return false;
                 if (!keyword) return true;
-                const matchCode = (item.code || '').toLowerCase().includes(keyword);
+                const matchCode = (item.displayCode || '').toLowerCase().includes(keyword) || (item.code || '').toLowerCase().includes(keyword);
                 const matchName = (item.name || '').toLowerCase().includes(keyword);
                 return matchCode || matchName;
             });
@@ -448,7 +512,8 @@
             filtered.forEach(item => {
                 const draft = draftInputs[item.id];
                 const hasPerBox = item.perBox && item.perBox > 0;
-                const isGift = item.isGift || item.code === '贈品';
+                const isGift = !!item.isGift;
+                const currentRowStaff = rowStaffMap[item.id] || defaultStaff || "";
 
                 const card = document.createElement('div');
                 card.id = `card-${item.id}`;
@@ -456,10 +521,9 @@
                     isGift ? 'border-purple-600' : 'border-red-700'
                 } ${draft ? 'ring-2 ring-amber-500 bg-amber-50/40' : ''}`;
 
-                const prev = item.stock || 0;
-                let previewHtml = `<span class="text-gray-400">輸入後按確認更新</span>`;
+                let previewHtml = `<span class="text-gray-400">輸入數量後揀職員按確認更新</span>`;
                 if (draft) {
-                    const diff = draft.total - prev;
+                    const diff = draft.total - item.stock;
                     const diffText = diff > 0 ? `+${diff}` : `${diff}`;
                     const diffColor = diff > 0 ? 'text-blue-600' : (diff < 0 ? 'text-red-600' : 'text-gray-600');
                     previewHtml = `<span class="font-bold text-amber-800">待儲存：${draft.total} ${item.unit}</span> <span class="font-bold ${diffColor}">(${diffText})</span>`;
@@ -470,25 +534,24 @@
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
                                 <span class="text-xs font-mono font-bold px-2 py-0.5 rounded ${isGift ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-700'}">
-                                    ${item.code}
+                                    ${item.displayCode}
                                 </span>
-                                <span class="text-xs text-gray-500">
-                                    ${hasPerBox ? `每箱 ${item.perBox} ${item.unit}` : `散裝 (${item.unit})`}
+                                <span class="text-xs font-medium text-gray-600 bg-gray-50 border px-1.5 py-0.5 rounded">
+                                    ${hasPerBox ? `每箱 ${item.perBox} ${item.unit}` : `每箱 NA · 單位：${item.unit}`}
                                 </span>
                             </div>
-                            <h3 class="font-bold text-sm sm:text-base text-gray-900 leading-snug">${item.name}</h3>
-                            <p class="text-xs text-gray-400 mt-0.5">最後確認: ${item.lastStaff || '-'} ${item.lastDate ? `(${item.lastDate} ${item.lastTime})` : ''}</p>
+                            <h3 class="font-bold text-sm sm:text-base text-gray-900 leading-snug mt-1">${item.name}</h3>
+                            <p class="text-xs text-gray-400 mt-0.5">最後確認: ${item.lastStaff} ${item.lastDate ? `(${item.lastDate} ${item.lastTime})` : ''}</p>
                         </div>
                         <div class="text-right shrink-0">
-                            <span class="text-2xl font-black text-gray-900">${prev}</span>
+                            <span class="text-2xl font-black text-gray-900">${item.stock}</span>
                             <span class="text-xs text-gray-500 block">現存(${item.unit})</span>
                         </div>
                     </div>
 
-                    <!-- 輸入區：箱數 + 散件數 + 確認更新按鈕 -->
-                    <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
+                    <div class="flex flex-wrap items-end gap-2 pt-2 border-t border-gray-100">
                         ${hasPerBox ? `
-                        <div class="w-24">
+                        <div class="w-20 sm:w-24">
                             <label class="block text-[11px] text-gray-500 mb-0.5">箱數 (×${item.perBox})</label>
                             <input type="number" min="0" inputmode="numeric" id="box-${item.id}"
                                 value="${draft ? draft.boxes : ''}"
@@ -497,7 +560,7 @@
                                 class="border rounded-lg px-2 py-1.5 w-full text-sm bg-white focus:border-red-600 focus:outline-none">
                         </div>
                         ` : ''}
-                        <div class="flex-1">
+                        <div class="flex-1 min-w-[90px]">
                             <label class="block text-[11px] text-gray-500 mb-0.5">${hasPerBox ? `散件 (${item.unit})` : `實點數量 (${item.unit})`}</label>
                             <input type="number" min="0" inputmode="numeric" id="loose-${item.id}"
                                 value="${draft ? draft.loose : ''}"
@@ -505,11 +568,16 @@
                                 placeholder="輸入實數"
                                 class="border rounded-lg px-2.5 py-1.5 w-full text-sm bg-white focus:border-red-600 focus:outline-none">
                         </div>
-                        <div class="pt-4">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <select id="staff-${item.id}"
+                                onchange="onRowStaffChange('${item.id}', this.value)"
+                                class="border border-gray-300 rounded-lg px-2 py-1.5 text-xs sm:text-sm font-medium bg-gray-50 text-gray-800 focus:border-red-600 focus:outline-none">
+                                ${buildStaffOptionsHtml(currentRowStaff)}
+                            </select>
                             <button id="confirm-btn-${item.id}"
                                 onclick="confirmSingleUpdate('${item.id}')"
                                 ${draft ? '' : 'disabled'}
-                                class="${draft ? 'bg-red-700 active:bg-red-800 text-white shadow cursor-pointer' : 'bg-gray-300 text-gray-500 cursor-not-allowed'} font-bold px-4 py-1.5 rounded-lg text-sm whitespace-nowrap">
+                                class="${draft ? 'bg-red-700 active:bg-red-800 text-white shadow cursor-pointer' : 'bg-gray-300 text-gray-500 cursor-not-allowed'} font-bold px-3 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap">
                                 確認更新
                             </button>
                         </div>
@@ -523,7 +591,6 @@
             updatePendingUI();
         }
 
-        // 渲染 Summary 頁面
         function renderAllSummary() {
             const dateInput = document.getElementById('summaryDate');
             if (!dateInput.value) {
@@ -532,20 +599,18 @@
             const selectedDate = dateInput.value;
             const dayLogs = allLogsList.filter(l => l.date === selectedDate);
 
+            const items = getMergedItems();
             const itemStats = {};
-            const sortedItems = Object.entries(productsData)
-                .map(([id, data]) => ({ id, ...data }))
-                .sort((a, b) => (a.order || 999) - (b.order || 999));
-
-            sortedItems.forEach(item => {
+            items.forEach(item => {
                 itemStats[item.id] = {
-                    order: item.order || 999,
-                    code: item.code,
+                    order: item.order,
+                    code: item.displayCode,
                     name: item.name,
-                    unit: item.unit || '件',
+                    perBoxText: item.perBox ? `每箱 ${item.perBox}` : "每箱 NA",
+                    unit: item.unit,
                     plus: 0,
                     minus: 0,
-                    currentStock: item.stock || 0
+                    currentStock: item.stock
                 };
             });
 
@@ -557,19 +622,10 @@
                 if (delta > 0) totalPlus += delta;
                 if (delta < 0) totalMinus += Math.abs(delta);
 
-                if (!itemStats[log.itemId]) {
-                    itemStats[log.itemId] = {
-                        order: 999,
-                        code: log.itemCode || '-',
-                        name: log.itemName,
-                        unit: log.unit || '件',
-                        plus: 0,
-                        minus: 0,
-                        currentStock: productsData[log.itemId]?.stock ?? log.balance ?? 0
-                    };
+                if (itemStats[log.itemId]) {
+                    if (delta > 0) itemStats[log.itemId].plus += delta;
+                    if (delta < 0) itemStats[log.itemId].minus += Math.abs(delta);
                 }
-                if (delta > 0) itemStats[log.itemId].plus += delta;
-                if (delta < 0) itemStats[log.itemId].minus += Math.abs(delta);
             });
 
             const totalNet = totalPlus - totalMinus;
@@ -588,8 +644,9 @@
                     tbody.innerHTML += `
                         <tr>
                             <td class="p-2.5">
-                                <span class="text-[11px] font-mono text-gray-500 block">${st.code}</span>
-                                <span class="font-medium text-gray-800">${st.name}</span>
+                                <span class="text-[11px] font-mono text-gray-500">${st.code}</span>
+                                <span class="text-[11px] text-gray-400 ml-1">· ${st.perBoxText}</span>
+                                <span class="font-medium text-gray-800 block">${st.name}</span>
                             </td>
                             <td class="p-2.5 text-right text-blue-600 font-semibold whitespace-nowrap">+${st.plus}</td>
                             <td class="p-2.5 text-right text-red-600 font-semibold whitespace-nowrap">-${st.minus}</td>
@@ -661,7 +718,7 @@
 
         window.onload = () => {
             document.getElementById('summaryDate').value = getTodayStr();
-            checkStaff();
+            initStaffDropdowns();
         };
     </script>
 </body>
