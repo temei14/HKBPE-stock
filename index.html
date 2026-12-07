@@ -9,37 +9,53 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 </head>
-<body class="bg-gray-100 text-gray-800 font-sans pb-20">
+<body class="bg-gray-100 text-gray-800 font-sans pb-24">
 
     <!-- 頂部導航與職員設定 -->
-    <header class="bg-red-700 text-white p-4 sticky top-0 z-10 shadow-md">
+    <header class="bg-red-700 text-white p-3.5 sticky top-0 z-20 shadow-md">
         <div class="flex justify-between items-center max-w-2xl mx-auto">
-            <h1 class="text-lg font-bold">🎪 工展會點貨系統</h1>
-            <button onclick="changeStaff()" class="bg-red-800 px-3 py-1 rounded text-sm border border-red-400">
-                👤 <span id="currentStaffDisplay">未設定職員</span> ✎
-            </button>
+            <h1 class="text-base sm:text-lg font-bold">🎪 工展會點貨系統</h1>
+            <div class="flex items-center gap-2">
+                <button onclick="resetDefaultCatalog()" class="bg-red-900/70 hover:bg-red-900 px-2.5 py-1 rounded text-xs border border-red-400/50" title="重新載入預設29款產品">
+                    🔄 同步清單
+                </button>
+                <button onclick="changeStaff()" class="bg-red-800 px-3 py-1 rounded text-sm border border-red-400 font-medium">
+                    👤 <span id="currentStaffDisplay">未設定職員</span> ✎
+                </button>
+            </div>
         </div>
     </header>
 
     <!-- 分頁切換按鈕 -->
-    <div class="max-w-2xl mx-auto flex bg-white border-b sticky top-[60px] z-10">
-        <button onclick="switchTab('count')" id="tab-count" class="flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700">📦 現場點貨 / 更新</button>
-        <button onclick="switchTab('summary')" id="tab-summary" class="flex-1 py-3 font-bold text-gray-500">📊 Stock Movement</button>
+    <div class="max-w-2xl mx-auto flex bg-white border-b sticky top-[54px] z-20 shadow-sm">
+        <button onclick="switchTab('count')" id="tab-count" class="flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700 text-sm sm:text-base">
+            📦 現場點貨 / 更新
+        </button>
+        <button onclick="switchTab('summary')" id="tab-summary" class="flex-1 py-3 font-bold text-gray-500 text-sm sm:text-base">
+            📊 Stock Movement
+        </button>
     </div>
 
-    <main class="max-w-2xl mx-auto p-4">
+    <main class="max-w-2xl mx-auto p-3 sm:p-4">
 
         <!-- 分頁 1：現場點貨區 -->
-        <section id="view-count" class="space-y-4">
-            <details class="bg-white p-3 rounded-lg shadow-sm border">
-                <summary class="font-semibold text-sm text-gray-600 cursor-pointer">➕ 新增貨品項目 (初次設定用)</summary>
-                <div class="mt-3 flex gap-2">
-                    <input type="text" id="newItemName" placeholder="貨品名稱 (例: 花生醬禮盒)" class="border p-2 rounded flex-1 text-sm">
-                    <input type="number" id="newItemStock" placeholder="初始數量" class="border p-2 rounded w-24 text-sm">
-                    <button onclick="addNewItem()" class="bg-gray-800 text-white px-4 py-2 rounded text-sm font-bold">新增</button>
+        <section id="view-count" class="space-y-3">
+            <!-- 搜尋與篩選列 -->
+            <div class="bg-white p-3 rounded-lg shadow-sm space-y-2">
+                <div class="flex gap-2">
+                    <input type="text" id="searchInput" oninput="renderProducts()" placeholder="🔍 搜尋 Product Code 或貨品名稱 (例: Skippy / 贈品)..." class="border rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:border-red-600">
+                    <button onclick="clearSearch()" class="bg-gray-100 text-gray-600 px-3 rounded-lg text-xs font-bold whitespace-nowrap">清除</button>
                 </div>
-            </details>
+                <div class="flex justify-between items-center text-xs text-gray-500 pt-1">
+                    <span>💡 輸入「箱數」或「件數」後，按 <b>確認更新</b> 才會儲存</span>
+                    <label class="flex items-center gap-1 cursor-pointer select-none font-medium text-gray-700">
+                        <input type="checkbox" id="filterPendingOnly" onchange="renderProducts()" class="rounded text-red-600">
+                        只看未確認修改 (<span id="pendingCountBadge">0</span>)
+                    </label>
+                </div>
+            </div>
 
+            <!-- 貨品列表容器 -->
             <div id="productList" class="space-y-3">
                 <p class="text-center text-gray-400 py-8">正在載入雲端貨存資料...</p>
             </div>
@@ -50,7 +66,7 @@
             <div class="flex flex-wrap justify-between items-center gap-2 bg-white p-4 rounded-lg shadow-sm">
                 <div>
                     <h2 class="font-bold text-gray-800">每日貨量加減 Summary</h2>
-                    <p class="text-xs text-gray-500">即時同步各職員點貨與補貨紀錄</p>
+                    <p class="text-xs text-gray-500">已確認儲存之點貨與補貨紀錄</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <input type="date" id="summaryDate" onchange="renderAllSummary()" class="border rounded px-2 py-1.5 text-sm bg-gray-50">
@@ -80,14 +96,14 @@
             <div class="bg-white rounded-lg shadow-sm overflow-hidden">
                 <div class="bg-gray-50 px-4 py-2 border-b font-bold text-sm text-gray-700">各貨品當日加減明細</div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
+                    <table class="w-full text-left text-xs sm:text-sm">
                         <thead class="bg-gray-100 text-gray-600">
                             <tr>
-                                <th class="p-3">貨品名稱</th>
-                                <th class="p-3 text-right">增加 (+)</th>
-                                <th class="p-3 text-right">減少 (-)</th>
-                                <th class="p-3 text-right">淨變動</th>
-                                <th class="p-3 text-right">現存</th>
+                                <th class="p-2.5">Code / 貨品名稱</th>
+                                <th class="p-2.5 text-right">增加(+)</th>
+                                <th class="p-2.5 text-right">減少(-)</th>
+                                <th class="p-2.5 text-right">淨變動</th>
+                                <th class="p-2.5 text-right">現存</th>
                             </tr>
                         </thead>
                         <tbody id="movementTableBody" class="divide-y"></tbody>
@@ -104,9 +120,25 @@
 
     </main>
 
+    <!-- 底部浮動批次確認列 (有未儲存項目時自動出現) -->
+    <div id="batchSaveBar" class="hidden fixed bottom-0 left-0 right-0 bg-amber-600 text-white p-3 shadow-lg z-30">
+        <div class="max-w-2xl mx-auto flex justify-between items-center gap-3">
+            <div class="text-sm">
+                <span class="font-bold">⚠️ 有 <span id="batchCountText">0</span> 項修改尚未儲存</span>
+                <span class="block text-xs text-amber-100">按確認才會寫入雲端與 Summary</span>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="discardAllDrafts()" class="bg-amber-800 px-3 py-2 rounded-lg text-xs font-bold">取消全部</button>
+                <button onclick="confirmAllDrafts()" class="bg-white text-amber-800 px-4 py-2 rounded-lg text-sm font-black shadow">
+                    ✔ 全部確認更新
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ==========================================
-        // 1. Firebase Config (已合併 hkbpe-stock)
+        // 1. Firebase Config (hkbpe-stock)
         // ==========================================
         const firebaseConfig = {
             apiKey: "AIzaSyC0-dH6KSGOqxifhuBae9vOshS9Bly_cvs",
@@ -121,9 +153,46 @@
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
+        // ==========================================
+        // 2. 附圖完整 29 款產品主檔
+        // ==========================================
+        const DEFAULT_CATALOG = [
+            { id: "item_01", code: "HF-SK-72101M", name: "Skippy Chunky 340g", perBox: 12, unit: "件" },
+            { id: "item_02", code: "HF-SK-72201M", name: "Skippy Creamy 340g", perBox: 12, unit: "件" },
+            { id: "item_03", code: "HF-SK-72300", name: "Skippy Creamy 340g Chocolate", perBox: 12, unit: "件" },
+            { id: "item_04", code: "PF-02", name: "PF Goldfish Parmesan Crackers 綠色魚", perBox: 24, unit: "件" },
+            { id: "item_05", code: "PF-03", name: "PF Goldfish Original Crackers 藍色魚", perBox: 24, unit: "件" },
+            { id: "item_06", code: "HF-SP-14173", name: "SPAM Hickory Smoke Flavored Luncheon Meat 340g", perBox: 12, unit: "件" },
+            { id: "item_07", code: "HF-SP-16900", name: "SPAM Oven Roasted Turkey Luncheon Meat 340g", perBox: 12, unit: "件" },
+            { id: "item_08", code: "SOH-09", name: "Pretzel Pieces Cheddar Cheese 11.25oz 芝士", perBox: 12, unit: "件" },
+            { id: "item_09", code: "SOH-07", name: "Pretzel Pieces Honey Mustard and Onion 11.25oz", perBox: 12, unit: "件" },
+            { id: "item_10", code: "HF-HO-70527", name: "Hormel 藍罐午餐肉 198g", perBox: 24, unit: "件" },
+            { id: "item_11", code: "SA-01", name: "St. Aubert 蝴蝶酥", perBox: 24, unit: "件" },
+            { id: "item_12", code: "LHA-CPV-98051", name: "蔬友佳天婦羅辣椒脆 - 醬香50克", perBox: 20, unit: "件" },
+            { id: "item_13", code: "LHA-CPV-98053", name: "蔬友佳天婦羅海帶脆 - 醬汁牛肉 40克", perBox: 20, unit: "件" },
+            { id: "item_14", code: "LHA-CPV-98052", name: "蔬友佳天婦羅牛蒡脆 - 海鹽胡椒味 40克", perBox: 20, unit: "件" },
+            { id: "item_15", code: "HF-HO-75544", name: "Hormel Bistro Mini Salami-Italian Flavor 40g", perBox: 36, unit: "件" },
+            { id: "item_16", code: "HF-HO-75485", name: "Hormel Beef Jerky Original Flavor 35g 原味", perBox: 36, unit: "件" },
+            { id: "item_17", code: "HF-HO-75486", name: "Hormel Beef Jerky Black Pepper Flavor 35g 黑椒", perBox: 36, unit: "件" },
+            { id: "item_18", code: "HF-HO-75065", name: "SINGLE SPAM- Classic (box) 經典", perBox: 3, unit: "盒" },
+            { id: "item_19", code: "HF-HO-75064", name: "SINGLE SPAM- Lite (box) 清淡味", perBox: 3, unit: "盒" },
+            { id: "item_20", code: "GS-CPB-68000", name: "Chips Boy Potato Chips Original 60g 原味", perBox: 15, unit: "件" },
+            { id: "item_21", code: "GS-CPB-68001", name: "Chips Boy Potato Chips Wasabi 60g 芥末", perBox: 15, unit: "件" },
+            { id: "item_22", code: "GS-CPB-68002", name: "Chips Boy Potato Chips Cheese 60g 芝士", perBox: 15, unit: "件" },
+            { id: "item_23", code: "GS-CPB-68003", name: "Chips Boy Potato Chips Truffle 60g 黑松露", perBox: 15, unit: "件" },
+            { id: "item_24", code: "SC-STL-63217", name: "Sun Tung Lok Abalone Soup with Duck Feet 400g 玉掌", perBox: 25, unit: "件" },
+            { id: "item_25", code: "SC-STL-63218", name: "Sun Tung Lok Abalone Soup with Pork Ribs 400g 排骨", perBox: 25, unit: "件" },
+            { id: "item_26", code: "EUL", name: "Eulong 454g", perBox: 12, unit: "件" },
+            { id: "item_27", code: "GIFT-01", code: "SINGLE SPAM 散包 - classic", perBox: null, unit: "片", isGift: true },
+            { id: "item_28", code: "GIFT-02", code: "SINGLE SPAM 散包 - Lite", perBox: null, unit: "片", isGift: true },
+            { id: "item_29", code: "GIFT-03", code: "新同樂鮑汁花菇鵝掌 300克", perBox: 25, unit: "件", isGift: true }
+        ];
+
         let staffName = localStorage.getItem('hkbpe_staff_name') || '';
         let productsData = {};
         let allLogsList = [];
+        let draftInputs = {}; // 暫存未按「確認更新」的數字 { [id]: { boxes: '', loose: '', total: number } }
+        let isInitialized = false;
 
         function getTodayStr() {
             const now = new Date();
@@ -158,87 +227,177 @@
             }
         }
 
+        // 監聽雲端產品資料
         db.ref('products').on('value', (snapshot) => {
-            productsData = snapshot.val() || {};
+            const val = snapshot.val();
+            if (!val && !isInitialized) {
+                isInitialized = true;
+                seedDefaultCatalog(false);
+                return;
+            }
+            productsData = val || {};
             renderProducts();
             renderAllSummary();
         });
 
+        // 監聽日誌
         db.ref('logs').on('value', (snapshot) => {
             const val = snapshot.val() || {};
             allLogsList = Object.values(val);
             renderAllSummary();
         });
 
-        function renderProducts() {
-            const container = document.getElementById('productList');
-            container.innerHTML = '';
-            const keys = Object.keys(productsData);
-
-            if (keys.length === 0) {
-                container.innerHTML = '<p class="text-center text-gray-500 py-8">暫無貨品，請點擊上方「➕ 新增貨品項目」建立清單。</p>';
-                return;
-            }
-
-            keys.forEach(id => {
-                const item = productsData[id];
-                const isLow = item.stock <= 10;
-                const card = document.createElement('div');
-                card.className = `bg-white p-4 rounded-lg shadow-sm border-l-4 ${isLow ? 'border-red-600 bg-red-50' : 'border-green-600'}`;
-                card.innerHTML = `
-                    <div class="flex justify-between items-start mb-3">
-                        <div>
-                            <h3 class="font-bold text-lg text-gray-800">${item.name}</h3>
-                            <p class="text-xs text-gray-500">最後更新: ${item.lastStaff || '-'} (${item.lastDate || ''} ${item.lastTime || ''})</p>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-2xl font-black ${isLow ? 'text-red-600' : 'text-gray-900'}">${item.stock}</span>
-                            <span class="text-xs text-gray-500 block">現存件數</span>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <button onclick="adjustStock('${id}', -1)" class="bg-gray-200 active:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg text-lg">-1</button>
-                        <button onclick="adjustStock('${id}', 1)" class="bg-gray-200 active:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg text-lg">+1</button>
-                        <div class="flex-1 flex gap-1 ml-2">
-                            <input type="number" id="input-${id}" placeholder="直接輸入實數" class="border rounded-lg px-2 py-2 w-full text-sm bg-white">
-                            <button onclick="setExactStock('${id}')" class="bg-red-700 active:bg-red-800 text-white font-bold px-3 py-2 rounded-lg text-sm whitespace-nowrap">更新</button>
-                        </div>
-                    </div>
-                `;
-                container.appendChild(card);
+        // 寫入預設 29 款產品
+        function seedDefaultCatalog(preserveExistingStock = true) {
+            const updates = {};
+            DEFAULT_CATALOG.forEach((p, idx) => {
+                const existing = productsData[p.id];
+                updates[p.id] = {
+                    order: idx + 1,
+                    code: p.isGift ? "贈品" : p.code,
+                    rawCode: p.code,
+                    name: p.name,
+                    perBox: p.perBox,
+                    unit: p.unit,
+                    isGift: !!p.isGift,
+                    stock: preserveExistingStock && existing ? (existing.stock || 0) : 0,
+                    lastStaff: preserveExistingStock && existing ? (existing.lastStaff || '-') : '-',
+                    lastDate: preserveExistingStock && existing ? (existing.lastDate || '') : '',
+                    lastTime: preserveExistingStock && existing ? (existing.lastTime || '') : ''
+                };
             });
+            db.ref('products').set(updates);
         }
 
-        function adjustStock(id, delta) {
-            if (!staffName) return checkStaff();
+        function resetDefaultCatalog() {
+            if (confirm("確定要將產品清單同步更新為附圖的 29 款產品嗎？（會保留現有相同貨品的庫存數量）")) {
+                seedDefaultCatalog(true);
+                alert("已同步 29 款產品清單！");
+            }
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('filterPendingOnly').checked = false;
+            renderProducts();
+        }
+
+        // 處理輸入框變動（僅暫存於畫面，未按確認前不寫入資料庫）
+        function onDraftChange(id) {
             const item = productsData[id];
-            const prevStock = item.stock || 0;
-            const newStock = Math.max(0, prevStock + delta);
-            const actualDelta = newStock - prevStock;
-            const actionText = actualDelta >= 0 ? `補貨 +${actualDelta}` : `扣減 ${actualDelta}`;
-            updateDatabase(id, item.name, newStock, actualDelta, actionText);
+            if (!item) return;
+
+            const boxEl = document.getElementById(`box-${id}`);
+            const looseEl = document.getElementById(`loose-${id}`);
+
+            const boxStr = boxEl ? boxEl.value : '';
+            const looseStr = looseEl ? looseEl.value : '';
+
+            if (boxStr === '' && looseStr === '') {
+                delete draftInputs[id];
+            } else {
+                const boxes = parseInt(boxStr) || 0;
+                const loose = parseInt(looseStr) || 0;
+                const perBox = item.perBox || 0;
+                const total = Math.max(0, (boxes * perBox) + loose);
+                draftInputs[id] = { boxes: boxStr, loose: looseStr, total: total };
+            }
+            updatePendingUI();
+            updateCardPreview(id);
         }
 
-        function setExactStock(id) {
-            if (!staffName) return checkStaff();
-            const inputEl = document.getElementById(`input-${id}`);
-            const val = parseInt(inputEl.value);
-            if (isNaN(val) || val < 0) {
-                alert("請輸入有效的貨存數字！");
+        function updateCardPreview(id) {
+            const item = productsData[id];
+            const previewEl = document.getElementById(`preview-${id}`);
+            const btnEl = document.getElementById(`confirm-btn-${id}`);
+            const cardEl = document.getElementById(`card-${id}`);
+            if (!item || !previewEl || !btnEl || !cardEl) return;
+
+            const draft = draftInputs[id];
+            if (!draft) {
+                previewEl.innerHTML = `<span class="text-gray-400">輸入後按確認更新</span>`;
+                btnEl.disabled = true;
+                btnEl.className = "bg-gray-300 text-gray-500 font-bold px-4 py-2 rounded-lg text-sm cursor-not-allowed whitespace-nowrap";
+                cardEl.classList.remove('ring-2', 'ring-amber-500', 'bg-amber-50/40');
                 return;
             }
-            const item = productsData[id];
-            const prevStock = item.stock || 0;
-            const diff = val - prevStock;
-            const diffStr = diff >= 0 ? `+${diff}` : `${diff}`;
-            updateDatabase(id, item.name, val, diff, `點貨更新為 ${val} (${diffStr})`);
-            inputEl.value = '';
+
+            const prev = item.stock || 0;
+            const diff = draft.total - prev;
+            const diffText = diff > 0 ? `+${diff}` : `${diff}`;
+            const diffColor = diff > 0 ? 'text-blue-600' : (diff < 0 ? 'text-red-600' : 'text-gray-600');
+
+            previewEl.innerHTML = `
+                <span class="font-bold text-amber-800">待儲存：${draft.total} ${item.unit}</span>
+                <span class="font-bold ${diffColor} ml-1">(${diffText})</span>
+            `;
+            btnEl.disabled = false;
+            btnEl.className = "bg-red-700 active:bg-red-800 text-white font-bold px-4 py-2 rounded-lg text-sm shadow cursor-pointer whitespace-nowrap";
+            cardEl.classList.add('ring-2', 'ring-amber-500', 'bg-amber-50/40');
         }
 
-        function updateDatabase(id, name, newStock, delta, actionDetail) {
+        function updatePendingUI() {
+            const count = Object.keys(draftInputs).length;
+            document.getElementById('pendingCountBadge').innerText = count;
+            document.getElementById('batchCountText').innerText = count;
+            document.getElementById('batchSaveBar').classList.toggle('hidden', count === 0);
+        }
+
+        // 單項「確認更新」寫入資料庫
+        function confirmSingleUpdate(id) {
+            if (!staffName) return checkStaff();
+            const draft = draftInputs[id];
+            const item = productsData[id];
+            if (!draft || !item) return;
+
+            saveStockRecord(id, item, draft);
+            delete draftInputs[id];
+            updatePendingUI();
+            renderProducts();
+        }
+
+        // 批次「全部確認更新」
+        function confirmAllDrafts() {
+            if (!staffName) return checkStaff();
+            const ids = Object.keys(draftInputs);
+            if (ids.length === 0) return;
+
+            ids.forEach(id => {
+                const draft = draftInputs[id];
+                const item = productsData[id];
+                if (draft && item) {
+                    saveStockRecord(id, item, draft);
+                }
+            });
+            draftInputs = {};
+            updatePendingUI();
+            renderProducts();
+        }
+
+        function discardAllDrafts() {
+            if (confirm("確定要清除所有未儲存的輸入數字嗎？")) {
+                draftInputs = {};
+                updatePendingUI();
+                renderProducts();
+            }
+        }
+
+        function saveStockRecord(id, item, draft) {
+            const prevStock = item.stock || 0;
+            const newStock = draft.total;
+            const diff = newStock - prevStock;
+            const diffStr = diff >= 0 ? `+${diff}` : `${diff}`;
             const dateStr = getTodayStr();
             const timeStr = getNowTimeStr();
+
+            let breakdown = "";
+            if (item.perBox && draft.boxes !== '') {
+                const b = parseInt(draft.boxes) || 0;
+                const l = parseInt(draft.loose) || 0;
+                breakdown = ` [${b}箱+${l}${item.unit}]`;
+            }
+
+            const detailText = `點貨確認為 ${newStock} ${item.unit}${breakdown} (${diffStr})`;
 
             db.ref(`products/${id}`).update({
                 stock: newStock,
@@ -252,49 +411,119 @@
                 time: timeStr,
                 staff: staffName,
                 itemId: id,
-                itemName: name,
-                delta: delta,
-                detail: actionDetail,
+                itemCode: item.code,
+                itemName: item.name,
+                unit: item.unit,
+                delta: diff,
+                detail: detailText,
                 balance: newStock
             });
         }
 
-        function addNewItem() {
-            if (!staffName) return checkStaff();
-            const nameInput = document.getElementById('newItemName');
-            const stockInput = document.getElementById('newItemStock');
-            const name = nameInput.value.trim();
-            const stock = parseInt(stockInput.value) || 0;
+        // 渲染點貨卡片
+        function renderProducts() {
+            const container = document.getElementById('productList');
+            const keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+            const pendingOnly = document.getElementById('filterPendingOnly').checked;
 
-            if (!name) return alert("請輸入貨品名稱！");
+            const items = Object.entries(productsData)
+                .map(([id, data]) => ({ id, ...data }))
+                .sort((a, b) => (a.order || 999) - (b.order || 999));
 
-            const newRef = db.ref('products').push();
-            const dateStr = getTodayStr();
-            const timeStr = getNowTimeStr();
-
-            newRef.set({
-                name: name,
-                stock: stock,
-                lastStaff: staffName,
-                lastDate: dateStr,
-                lastTime: timeStr
+            const filtered = items.filter(item => {
+                if (pendingOnly && !draftInputs[item.id]) return false;
+                if (!keyword) return true;
+                const matchCode = (item.code || '').toLowerCase().includes(keyword);
+                const matchName = (item.name || '').toLowerCase().includes(keyword);
+                return matchCode || matchName;
             });
 
-            db.ref('logs').push({
-                date: dateStr,
-                time: timeStr,
-                staff: staffName,
-                itemId: newRef.key,
-                itemName: name,
-                delta: stock,
-                detail: `建立初始貨存 (+${stock})`,
-                balance: stock
-            });
+            container.innerHTML = '';
 
-            nameInput.value = '';
-            stockInput.value = '';
+            if (filtered.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">找不到符合條件的貨品</p>';
+                return;
+            }
+
+            filtered.forEach(item => {
+                const draft = draftInputs[item.id];
+                const hasPerBox = item.perBox && item.perBox > 0;
+                const isGift = item.isGift || item.code === '贈品';
+
+                const card = document.createElement('div');
+                card.id = `card-${item.id}`;
+                card.className = `bg-white p-3.5 rounded-lg shadow-sm border-l-4 transition-all ${
+                    isGift ? 'border-purple-600' : 'border-red-700'
+                } ${draft ? 'ring-2 ring-amber-500 bg-amber-50/40' : ''}`;
+
+                const prev = item.stock || 0;
+                let previewHtml = `<span class="text-gray-400">輸入後按確認更新</span>`;
+                if (draft) {
+                    const diff = draft.total - prev;
+                    const diffText = diff > 0 ? `+${diff}` : `${diff}`;
+                    const diffColor = diff > 0 ? 'text-blue-600' : (diff < 0 ? 'text-red-600' : 'text-gray-600');
+                    previewHtml = `<span class="font-bold text-amber-800">待儲存：${draft.total} ${item.unit}</span> <span class="font-bold ${diffColor}">(${diffText})</span>`;
+                }
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start gap-2 mb-2.5">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded ${isGift ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-700'}">
+                                    ${item.code}
+                                </span>
+                                <span class="text-xs text-gray-500">
+                                    ${hasPerBox ? `每箱 ${item.perBox} ${item.unit}` : `散裝 (${item.unit})`}
+                                </span>
+                            </div>
+                            <h3 class="font-bold text-sm sm:text-base text-gray-900 leading-snug">${item.name}</h3>
+                            <p class="text-xs text-gray-400 mt-0.5">最後確認: ${item.lastStaff || '-'} ${item.lastDate ? `(${item.lastDate} ${item.lastTime})` : ''}</p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="text-2xl font-black text-gray-900">${prev}</span>
+                            <span class="text-xs text-gray-500 block">現存(${item.unit})</span>
+                        </div>
+                    </div>
+
+                    <!-- 輸入區：箱數 + 散件數 + 確認更新按鈕 -->
+                    <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
+                        ${hasPerBox ? `
+                        <div class="w-24">
+                            <label class="block text-[11px] text-gray-500 mb-0.5">箱數 (×${item.perBox})</label>
+                            <input type="number" min="0" inputmode="numeric" id="box-${item.id}"
+                                value="${draft ? draft.boxes : ''}"
+                                oninput="onDraftChange('${item.id}')"
+                                placeholder="0"
+                                class="border rounded-lg px-2 py-1.5 w-full text-sm bg-white focus:border-red-600 focus:outline-none">
+                        </div>
+                        ` : ''}
+                        <div class="flex-1">
+                            <label class="block text-[11px] text-gray-500 mb-0.5">${hasPerBox ? `散件 (${item.unit})` : `實點數量 (${item.unit})`}</label>
+                            <input type="number" min="0" inputmode="numeric" id="loose-${item.id}"
+                                value="${draft ? draft.loose : ''}"
+                                oninput="onDraftChange('${item.id}')"
+                                placeholder="輸入實數"
+                                class="border rounded-lg px-2.5 py-1.5 w-full text-sm bg-white focus:border-red-600 focus:outline-none">
+                        </div>
+                        <div class="pt-4">
+                            <button id="confirm-btn-${item.id}"
+                                onclick="confirmSingleUpdate('${item.id}')"
+                                ${draft ? '' : 'disabled'}
+                                class="${draft ? 'bg-red-700 active:bg-red-800 text-white shadow cursor-pointer' : 'bg-gray-300 text-gray-500 cursor-not-allowed'} font-bold px-4 py-1.5 rounded-lg text-sm whitespace-nowrap">
+                                確認更新
+                            </button>
+                        </div>
+                    </div>
+                    <div id="preview-${item.id}" class="text-xs mt-1.5 text-right">
+                        ${previewHtml}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            updatePendingUI();
         }
 
+        // 渲染 Summary 頁面
         function renderAllSummary() {
             const dateInput = document.getElementById('summaryDate');
             if (!dateInput.value) {
@@ -304,12 +533,19 @@
             const dayLogs = allLogsList.filter(l => l.date === selectedDate);
 
             const itemStats = {};
-            Object.keys(productsData).forEach(id => {
-                itemStats[id] = {
-                    name: productsData[id].name,
+            const sortedItems = Object.entries(productsData)
+                .map(([id, data]) => ({ id, ...data }))
+                .sort((a, b) => (a.order || 999) - (b.order || 999));
+
+            sortedItems.forEach(item => {
+                itemStats[item.id] = {
+                    order: item.order || 999,
+                    code: item.code,
+                    name: item.name,
+                    unit: item.unit || '件',
                     plus: 0,
                     minus: 0,
-                    currentStock: productsData[id].stock || 0
+                    currentStock: item.stock || 0
                 };
             });
 
@@ -323,7 +559,10 @@
 
                 if (!itemStats[log.itemId]) {
                     itemStats[log.itemId] = {
+                        order: 999,
+                        code: log.itemCode || '-',
                         name: log.itemName,
+                        unit: log.unit || '件',
                         plus: 0,
                         minus: 0,
                         currentStock: productsData[log.itemId]?.stock ?? log.balance ?? 0
@@ -340,27 +579,32 @@
 
             const tbody = document.getElementById('movementTableBody');
             tbody.innerHTML = '';
-            Object.values(itemStats).forEach(st => {
-                const net = st.plus - st.minus;
-                const netText = net > 0 ? `+${net}` : `${net}`;
-                const netClass = net > 0 ? 'text-blue-600' : (net < 0 ? 'text-red-600' : 'text-gray-500');
-                tbody.innerHTML += `
-                    <tr>
-                        <td class="p-3 font-medium">${st.name}</td>
-                        <td class="p-3 text-right text-blue-600 font-semibold">+${st.plus}</td>
-                        <td class="p-3 text-right text-red-600 font-semibold">-${st.minus}</td>
-                        <td class="p-3 text-right font-bold ${netClass}">${netText}</td>
-                        <td class="p-3 text-right font-bold">${st.currentStock}</td>
-                    </tr>
-                `;
-            });
+            Object.values(itemStats)
+                .sort((a, b) => a.order - b.order)
+                .forEach(st => {
+                    const net = st.plus - st.minus;
+                    const netText = net > 0 ? `+${net}` : `${net}`;
+                    const netClass = net > 0 ? 'text-blue-600' : (net < 0 ? 'text-red-600' : 'text-gray-400');
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="p-2.5">
+                                <span class="text-[11px] font-mono text-gray-500 block">${st.code}</span>
+                                <span class="font-medium text-gray-800">${st.name}</span>
+                            </td>
+                            <td class="p-2.5 text-right text-blue-600 font-semibold whitespace-nowrap">+${st.plus}</td>
+                            <td class="p-2.5 text-right text-red-600 font-semibold whitespace-nowrap">-${st.minus}</td>
+                            <td class="p-2.5 text-right font-bold whitespace-nowrap ${netClass}">${netText}</td>
+                            <td class="p-2.5 text-right font-bold whitespace-nowrap">${st.currentStock} ${st.unit}</td>
+                        </tr>
+                    `;
+                });
 
             const list = document.getElementById('logList');
             list.innerHTML = '';
             const reversedDayLogs = [...dayLogs].reverse();
 
             if (reversedDayLogs.length === 0) {
-                list.innerHTML = '<li class="p-4 text-center text-gray-400">所選日期暫無點貨或加減紀錄</li>';
+                list.innerHTML = '<li class="p-4 text-center text-gray-400">所選日期暫無已確認的點貨紀錄</li>';
                 return;
             }
 
@@ -368,14 +612,15 @@
                 const delta = Number(log.delta) || 0;
                 const badgeClass = delta >= 0 ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800';
                 list.innerHTML += `
-                    <li class="p-3 flex justify-between items-center">
+                    <li class="p-3 flex justify-between items-start gap-2">
                         <div>
                             <span class="inline-block bg-gray-200 text-gray-800 text-xs font-bold px-2 py-0.5 rounded mr-1">${log.staff}</span>
-                            <span class="font-bold text-gray-800">${log.itemName}</span>
+                            <span class="text-xs font-mono text-gray-500 mr-1">${log.itemCode || ''}</span>
+                            <span class="font-bold text-gray-800 text-sm">${log.itemName}</span>
                             <span class="inline-block ${badgeClass} text-xs font-bold px-2 py-0.5 rounded ml-1">${delta >= 0 ? '+' + delta : delta}</span>
-                            <p class="text-xs text-gray-600 mt-0.5">${log.detail} (結餘: ${log.balance})</p>
+                            <p class="text-xs text-gray-600 mt-1">${log.detail}</p>
                         </div>
-                        <span class="text-xs text-gray-400 whitespace-nowrap ml-2">${log.date} ${log.time}</span>
+                        <span class="text-xs text-gray-400 whitespace-nowrap">${log.time}</span>
                     </li>
                 `;
             });
@@ -386,11 +631,11 @@
             document.getElementById('view-summary').classList.toggle('hidden', tab !== 'summary');
 
             document.getElementById('tab-count').className = tab === 'count'
-                ? 'flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700'
-                : 'flex-1 py-3 font-bold text-gray-500';
+                ? 'flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700 text-sm sm:text-base'
+                : 'flex-1 py-3 font-bold text-gray-500 text-sm sm:text-base';
             document.getElementById('tab-summary').className = tab === 'summary'
-                ? 'flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700'
-                : 'flex-1 py-3 font-bold text-gray-500';
+                ? 'flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700 text-sm sm:text-base'
+                : 'flex-1 py-3 font-bold text-gray-500 text-sm sm:text-base';
 
             if (tab === 'summary') {
                 renderAllSummary();
@@ -400,9 +645,9 @@
         function exportCSV() {
             const selectedDate = document.getElementById('summaryDate').value || getTodayStr();
             const dayLogs = allLogsList.filter(l => l.date === selectedDate);
-            let csvContent = "\uFEFF日期,時間,點貨職員,貨品名稱,加減數量,操作明細,結餘數量\n";
+            let csvContent = "\uFEFF日期,時間,點貨職員,Product Code,貨品名稱,加減數量,操作明細,結餘數量\n";
             dayLogs.forEach(row => {
-                csvContent += `"${row.date}","${row.time}","${row.staff}","${row.itemName}","${row.delta}","${row.detail}","${row.balance}"\n`;
+                csvContent += `"${row.date}","${row.time}","${row.staff}","${row.itemCode || ''}","${row.itemName}","${row.delta}","${row.detail}","${row.balance}"\n`;
             });
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
