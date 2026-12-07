@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>工展會現場貨存點算系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans pb-20">
+
+    <!-- 頂部導航與職員設定 -->
+    <header class="bg-red-700 text-white p-4 sticky top-0 z-10 shadow-md">
+        <div class="flex justify-between items-center max-w-2xl mx-auto">
+            <h1 class="text-lg font-bold">🎪 工展會點貨系統</h1>
+            <button onclick="changeStaff()" class="bg-red-800 px-3 py-1 rounded text-sm border border-red-400">
+                👤 <span id="currentStaffDisplay">未設定職員</span> ✎
+            </button>
+        </div>
+    </header>
+
+    <!-- 分頁切換按鈕 -->
+    <div class="max-w-2xl mx-auto flex bg-white border-b sticky top-[60px] z-10">
+        <button onclick="switchTab('count')" id="tab-count" class="flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700">📦 現場點貨 / 更新</button>
+        <button onclick="switchTab('summary')" id="tab-summary" class="flex-1 py-3 font-bold text-gray-500">📊 Stock Movement</button>
+    </div>
+
+    <main class="max-w-2xl mx-auto p-4">
+
+        <!-- 分頁 1：現場點貨區 -->
+        <section id="view-count" class="space-y-4">
+            <details class="bg-white p-3 rounded-lg shadow-sm border">
+                <summary class="font-semibold text-sm text-gray-600 cursor-pointer">➕ 新增貨品項目 (初次設定用)</summary>
+                <div class="mt-3 flex gap-2">
+                    <input type="text" id="newItemName" placeholder="貨品名稱 (例: 花生醬禮盒)" class="border p-2 rounded flex-1 text-sm">
+                    <input type="number" id="newItemStock" placeholder="初始數量" class="border p-2 rounded w-24 text-sm">
+                    <button onclick="addNewItem()" class="bg-gray-800 text-white px-4 py-2 rounded text-sm font-bold">新增</button>
+                </div>
+            </details>
+
+            <div id="productList" class="space-y-3">
+                <p class="text-center text-gray-400 py-8">正在載入雲端貨存資料...</p>
+            </div>
+        </section>
+
+        <!-- 分頁 2：每日 Stock Movement Summary -->
+        <section id="view-summary" class="hidden space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-2 bg-white p-4 rounded-lg shadow-sm">
+                <div>
+                    <h2 class="font-bold text-gray-800">每日貨量加減 Summary</h2>
+                    <p class="text-xs text-gray-500">即時同步各職員點貨與補貨紀錄</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="date" id="summaryDate" onchange="renderAllSummary()" class="border rounded px-2 py-1.5 text-sm bg-gray-50">
+                    <button onclick="exportCSV()" class="bg-green-600 text-white px-3 py-1.5 rounded text-sm font-bold shadow">
+                        📥 匯出 CSV
+                    </button>
+                </div>
+            </div>
+
+            <!-- 當日總加減概覽 -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="bg-white p-3 rounded-lg shadow-sm text-center">
+                    <span class="text-xs text-gray-500 block">當日總增加 (+)</span>
+                    <span id="totalPlusDisplay" class="text-xl font-black text-blue-600">+0</span>
+                </div>
+                <div class="bg-white p-3 rounded-lg shadow-sm text-center">
+                    <span class="text-xs text-gray-500 block">當日總減少 (-)</span>
+                    <span id="totalMinusDisplay" class="text-xl font-black text-red-600">-0</span>
+                </div>
+                <div class="bg-white p-3 rounded-lg shadow-sm text-center">
+                    <span class="text-xs text-gray-500 block">當日淨變動</span>
+                    <span id="totalNetDisplay" class="text-xl font-black text-gray-800">0</span>
+                </div>
+            </div>
+
+            <!-- 每日各貨品 Stock Movement 統計表 -->
+            <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+                <div class="bg-gray-50 px-4 py-2 border-b font-bold text-sm text-gray-700">各貨品當日加減明細</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-gray-100 text-gray-600">
+                            <tr>
+                                <th class="p-3">貨品名稱</th>
+                                <th class="p-3 text-right">增加 (+)</th>
+                                <th class="p-3 text-right">減少 (-)</th>
+                                <th class="p-3 text-right">淨變動</th>
+                                <th class="p-3 text-right">現存</th>
+                            </tr>
+                        </thead>
+                        <tbody id="movementTableBody" class="divide-y"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 當日操作日誌 (含職員 Remark) -->
+            <div class="bg-white rounded-lg shadow-sm overflow-hidden">
+                <div class="bg-gray-50 px-4 py-2 border-b font-bold text-sm text-gray-700">當日點貨與補貨日誌 (含職員名稱)</div>
+                <ul id="logList" class="divide-y text-sm max-h-96 overflow-y-auto"></ul>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. Firebase Config (已合併 hkbpe-stock)
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyC0-dH6KSGOqxifhuBae9vOshS9Bly_cvs",
+            authDomain: "hkbpe-stock.firebaseapp.com",
+            databaseURL: "https://hkbpe-stock-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "hkbpe-stock",
+            storageBucket: "hkbpe-stock.firebasestorage.app",
+            messagingSenderId: "262583295056",
+            appId: "1:262583295056:web:7bfed88856690d32d38555"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let staffName = localStorage.getItem('hkbpe_staff_name') || '';
+        let productsData = {};
+        let allLogsList = [];
+
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getNowTimeStr() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function checkStaff() {
+            if (!staffName) {
+                changeStaff();
+            } else {
+                document.getElementById('currentStaffDisplay').innerText = staffName;
+            }
+        }
+
+        function changeStaff() {
+            const name = prompt("請輸入點貨職員名稱（例：Esther / Mary）：", staffName);
+            if (name && name.trim() !== "") {
+                staffName = name.trim();
+                localStorage.setItem('hkbpe_staff_name', staffName);
+                document.getElementById('currentStaffDisplay').innerText = staffName;
+            } else if (!staffName) {
+                alert("必須輸入職員名稱才能進行點貨記錄！");
+                changeStaff();
+            }
+        }
+
+        db.ref('products').on('value', (snapshot) => {
+            productsData = snapshot.val() || {};
+            renderProducts();
+            renderAllSummary();
+        });
+
+        db.ref('logs').on('value', (snapshot) => {
+            const val = snapshot.val() || {};
+            allLogsList = Object.values(val);
+            renderAllSummary();
+        });
+
+        function renderProducts() {
+            const container = document.getElementById('productList');
+            container.innerHTML = '';
+            const keys = Object.keys(productsData);
+
+            if (keys.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">暫無貨品，請點擊上方「➕ 新增貨品項目」建立清單。</p>';
+                return;
+            }
+
+            keys.forEach(id => {
+                const item = productsData[id];
+                const isLow = item.stock <= 10;
+                const card = document.createElement('div');
+                card.className = `bg-white p-4 rounded-lg shadow-sm border-l-4 ${isLow ? 'border-red-600 bg-red-50' : 'border-green-600'}`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <h3 class="font-bold text-lg text-gray-800">${item.name}</h3>
+                            <p class="text-xs text-gray-500">最後更新: ${item.lastStaff || '-'} (${item.lastDate || ''} ${item.lastTime || ''})</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-2xl font-black ${isLow ? 'text-red-600' : 'text-gray-900'}">${item.stock}</span>
+                            <span class="text-xs text-gray-500 block">現存件數</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="adjustStock('${id}', -1)" class="bg-gray-200 active:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg text-lg">-1</button>
+                        <button onclick="adjustStock('${id}', 1)" class="bg-gray-200 active:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg text-lg">+1</button>
+                        <div class="flex-1 flex gap-1 ml-2">
+                            <input type="number" id="input-${id}" placeholder="直接輸入實數" class="border rounded-lg px-2 py-2 w-full text-sm bg-white">
+                            <button onclick="setExactStock('${id}')" class="bg-red-700 active:bg-red-800 text-white font-bold px-3 py-2 rounded-lg text-sm whitespace-nowrap">更新</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function adjustStock(id, delta) {
+            if (!staffName) return checkStaff();
+            const item = productsData[id];
+            const prevStock = item.stock || 0;
+            const newStock = Math.max(0, prevStock + delta);
+            const actualDelta = newStock - prevStock;
+            const actionText = actualDelta >= 0 ? `補貨 +${actualDelta}` : `扣減 ${actualDelta}`;
+            updateDatabase(id, item.name, newStock, actualDelta, actionText);
+        }
+
+        function setExactStock(id) {
+            if (!staffName) return checkStaff();
+            const inputEl = document.getElementById(`input-${id}`);
+            const val = parseInt(inputEl.value);
+            if (isNaN(val) || val < 0) {
+                alert("請輸入有效的貨存數字！");
+                return;
+            }
+            const item = productsData[id];
+            const prevStock = item.stock || 0;
+            const diff = val - prevStock;
+            const diffStr = diff >= 0 ? `+${diff}` : `${diff}`;
+            updateDatabase(id, item.name, val, diff, `點貨更新為 ${val} (${diffStr})`);
+            inputEl.value = '';
+        }
+
+        function updateDatabase(id, name, newStock, delta, actionDetail) {
+            const dateStr = getTodayStr();
+            const timeStr = getNowTimeStr();
+
+            db.ref(`products/${id}`).update({
+                stock: newStock,
+                lastStaff: staffName,
+                lastDate: dateStr,
+                lastTime: timeStr
+            });
+
+            db.ref('logs').push({
+                date: dateStr,
+                time: timeStr,
+                staff: staffName,
+                itemId: id,
+                itemName: name,
+                delta: delta,
+                detail: actionDetail,
+                balance: newStock
+            });
+        }
+
+        function addNewItem() {
+            if (!staffName) return checkStaff();
+            const nameInput = document.getElementById('newItemName');
+            const stockInput = document.getElementById('newItemStock');
+            const name = nameInput.value.trim();
+            const stock = parseInt(stockInput.value) || 0;
+
+            if (!name) return alert("請輸入貨品名稱！");
+
+            const newRef = db.ref('products').push();
+            const dateStr = getTodayStr();
+            const timeStr = getNowTimeStr();
+
+            newRef.set({
+                name: name,
+                stock: stock,
+                lastStaff: staffName,
+                lastDate: dateStr,
+                lastTime: timeStr
+            });
+
+            db.ref('logs').push({
+                date: dateStr,
+                time: timeStr,
+                staff: staffName,
+                itemId: newRef.key,
+                itemName: name,
+                delta: stock,
+                detail: `建立初始貨存 (+${stock})`,
+                balance: stock
+            });
+
+            nameInput.value = '';
+            stockInput.value = '';
+        }
+
+        function renderAllSummary() {
+            const dateInput = document.getElementById('summaryDate');
+            if (!dateInput.value) {
+                dateInput.value = getTodayStr();
+            }
+            const selectedDate = dateInput.value;
+            const dayLogs = allLogsList.filter(l => l.date === selectedDate);
+
+            const itemStats = {};
+            Object.keys(productsData).forEach(id => {
+                itemStats[id] = {
+                    name: productsData[id].name,
+                    plus: 0,
+                    minus: 0,
+                    currentStock: productsData[id].stock || 0
+                };
+            });
+
+            let totalPlus = 0;
+            let totalMinus = 0;
+
+            dayLogs.forEach(log => {
+                const delta = Number(log.delta) || 0;
+                if (delta > 0) totalPlus += delta;
+                if (delta < 0) totalMinus += Math.abs(delta);
+
+                if (!itemStats[log.itemId]) {
+                    itemStats[log.itemId] = {
+                        name: log.itemName,
+                        plus: 0,
+                        minus: 0,
+                        currentStock: productsData[log.itemId]?.stock ?? log.balance ?? 0
+                    };
+                }
+                if (delta > 0) itemStats[log.itemId].plus += delta;
+                if (delta < 0) itemStats[log.itemId].minus += Math.abs(delta);
+            });
+
+            const totalNet = totalPlus - totalMinus;
+            document.getElementById('totalPlusDisplay').innerText = `+${totalPlus}`;
+            document.getElementById('totalMinusDisplay').innerText = `-${totalMinus}`;
+            document.getElementById('totalNetDisplay').innerText = totalNet > 0 ? `+${totalNet}` : `${totalNet}`;
+
+            const tbody = document.getElementById('movementTableBody');
+            tbody.innerHTML = '';
+            Object.values(itemStats).forEach(st => {
+                const net = st.plus - st.minus;
+                const netText = net > 0 ? `+${net}` : `${net}`;
+                const netClass = net > 0 ? 'text-blue-600' : (net < 0 ? 'text-red-600' : 'text-gray-500');
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="p-3 font-medium">${st.name}</td>
+                        <td class="p-3 text-right text-blue-600 font-semibold">+${st.plus}</td>
+                        <td class="p-3 text-right text-red-600 font-semibold">-${st.minus}</td>
+                        <td class="p-3 text-right font-bold ${netClass}">${netText}</td>
+                        <td class="p-3 text-right font-bold">${st.currentStock}</td>
+                    </tr>
+                `;
+            });
+
+            const list = document.getElementById('logList');
+            list.innerHTML = '';
+            const reversedDayLogs = [...dayLogs].reverse();
+
+            if (reversedDayLogs.length === 0) {
+                list.innerHTML = '<li class="p-4 text-center text-gray-400">所選日期暫無點貨或加減紀錄</li>';
+                return;
+            }
+
+            reversedDayLogs.forEach(log => {
+                const delta = Number(log.delta) || 0;
+                const badgeClass = delta >= 0 ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800';
+                list.innerHTML += `
+                    <li class="p-3 flex justify-between items-center">
+                        <div>
+                            <span class="inline-block bg-gray-200 text-gray-800 text-xs font-bold px-2 py-0.5 rounded mr-1">${log.staff}</span>
+                            <span class="font-bold text-gray-800">${log.itemName}</span>
+                            <span class="inline-block ${badgeClass} text-xs font-bold px-2 py-0.5 rounded ml-1">${delta >= 0 ? '+' + delta : delta}</span>
+                            <p class="text-xs text-gray-600 mt-0.5">${log.detail} (結餘: ${log.balance})</p>
+                        </div>
+                        <span class="text-xs text-gray-400 whitespace-nowrap ml-2">${log.date} ${log.time}</span>
+                    </li>
+                `;
+            });
+        }
+
+        function switchTab(tab) {
+            document.getElementById('view-count').classList.toggle('hidden', tab !== 'count');
+            document.getElementById('view-summary').classList.toggle('hidden', tab !== 'summary');
+
+            document.getElementById('tab-count').className = tab === 'count'
+                ? 'flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700'
+                : 'flex-1 py-3 font-bold text-gray-500';
+            document.getElementById('tab-summary').className = tab === 'summary'
+                ? 'flex-1 py-3 font-bold text-red-700 border-b-2 border-red-700'
+                : 'flex-1 py-3 font-bold text-gray-500';
+
+            if (tab === 'summary') {
+                renderAllSummary();
+            }
+        }
+
+        function exportCSV() {
+            const selectedDate = document.getElementById('summaryDate').value || getTodayStr();
+            const dayLogs = allLogsList.filter(l => l.date === selectedDate);
+            let csvContent = "\uFEFF日期,時間,點貨職員,貨品名稱,加減數量,操作明細,結餘數量\n";
+            dayLogs.forEach(row => {
+                csvContent += `"${row.date}","${row.time}","${row.staff}","${row.itemName}","${row.delta}","${row.detail}","${row.balance}"\n`;
+            });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `StockMovement_${selectedDate}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.onload = () => {
+            document.getElementById('summaryDate').value = getTodayStr();
+            checkStaff();
+        };
+    </script>
+</body>
+</html>
