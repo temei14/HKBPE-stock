@@ -41,11 +41,11 @@
             <!-- 搜尋與篩選列 -->
             <div class="bg-white p-3 rounded-lg shadow-sm space-y-2">
                 <div class="flex gap-2">
-                    <input type="text" id="searchInput" oninput="renderProducts()" placeholder="🔍 搜尋 Product Code 或貨品名稱 (例: Skippy / $1區 / 贈品)..." class="border rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:border-red-600">
+                    <input type="text" id="searchInput" oninput="renderProducts()" placeholder="🔍 搜尋 Product Code 或貨品名稱 (例: Skippy / Kpay / 贈品)..." class="border rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:border-red-600">
                     <button onclick="clearSearch()" class="bg-gray-100 text-gray-600 px-3 rounded-lg text-xs font-bold whitespace-nowrap">清除</button>
                 </div>
                 <div class="flex justify-between items-center text-xs text-gray-500 pt-1">
-                    <span>共 36 項固定貨品 · 只接受整數（不可負數／小數）</span>
+                    <span>共 38 項固定貨品 · 只接受整數（不可負數／小數）</span>
                     <label class="flex items-center gap-1 cursor-pointer select-none font-medium text-gray-700">
                         <input type="checkbox" id="filterPendingOnly" onchange="renderProducts()" class="rounded text-red-600">
                         只看未確認 (<span id="pendingCountBadge">0</span>)
@@ -114,7 +114,12 @@
 
             <!-- 當日操作日誌 (含職員 Remark) -->
             <div class="bg-white rounded-lg shadow-sm overflow-hidden">
-                <div class="bg-gray-50 px-4 py-2 border-b font-bold text-sm text-gray-700">當日點貨與補貨日誌 (含職員名稱)</div>
+                <div class="bg-gray-50 px-4 py-2 border-b flex justify-between items-center">
+                    <span class="font-bold text-sm text-gray-700">當日點貨與補貨日誌 (含職員名稱)</span>
+                    <button onclick="clearAllTestData()" class="text-xs text-red-600 hover:underline font-medium">
+                        清空全部紀錄與庫存
+                    </button>
+                </div>
                 <ul id="logList" class="divide-y text-sm max-h-96 overflow-y-auto"></ul>
             </div>
         </section>
@@ -176,7 +181,7 @@
         ];
 
         // ==========================================
-        // 3. 更新後固定 36 款產品主檔
+        // 3. 固定 38 項貨品主檔
         // ==========================================
         const FIXED_ITEMS = [
             { id: "item_01", code: "HF-SK-72101M", name: "Skippy Chunky 340g", perBox: 12, unit: "件" },
@@ -215,17 +220,17 @@
             { id: "item_34", code: "$1區", name: "(28 Dec - 4 Jan) Chips Boy Potato Chips原味 - 60件", perBox: 15, unit: "件", isPromo: true },
             { id: "item_35", code: "贈品", name: "(贈品) SINGLE SPAM 散包 - classic", perBox: null, unit: "片", isGift: true },
             { id: "item_36", code: "贈品", name: "(贈品) SINGLE SPAM 散包 - Lite", perBox: null, unit: "片", isGift: true },
-            { id: "item_37", code: "贈品", name: "(贈品) STL 鵝掌", perBox: 25, unit: "件", isGift: true }
+            { id: "item_37", code: "贈品", name: "(贈品) STL 鵝掌", perBox: 25, unit: "件", isGift: true },
+            { id: "item_38", code: "KPAY", name: "Kpay機單紙", perBox: null, unit: "卷", isSupply: true }
         ];
 
         let defaultStaff = localStorage.getItem('hkbpe_staff_name') || '';
         let batchStaff = localStorage.getItem('hkbpe_staff_name') || '';
         let rowStaffMap = {};
         let stockMap = {};
-        let allLogsList = [];
+        let allLogsEntries = [];
         let draftInputs = {};
 
-        // 清理輸入：只保留非負整數（移除負號、小數點及非數字）
         function sanitizeNonNegativeIntInput(el) {
             if (!el) return '';
             const cleaned = el.value.replace(/[^0-9]/g, '');
@@ -310,43 +315,42 @@
 
         db.ref('stocks').on('value', (snapshot) => {
             const val = snapshot.val();
-            if (val) {
-                stockMap = val;
-                renderProducts();
-                renderAllSummary();
-            } else {
-                db.ref('products').once('value', (oldSnap) => {
-                    const oldVal = oldSnap.val();
-                    if (oldVal) {
-                        const migrated = {};
-                        FIXED_ITEMS.forEach(item => {
-                            if (oldVal[item.id]) {
-                                const s = Math.max(0, Math.floor(Number(oldVal[item.id].stock) || 0));
-                                migrated[item.id] = {
-                                    stock: s,
-                                    lastStaff: oldVal[item.id].lastStaff || "-",
-                                    lastDate: oldVal[item.id].lastDate || "",
-                                    lastTime: oldVal[item.id].lastTime || ""
-                                };
-                            }
-                        });
-                        if (Object.keys(migrated).length > 0) {
-                            db.ref('stocks').set(migrated);
-                            return;
-                        }
-                    }
-                    stockMap = {};
-                    renderProducts();
-                    renderAllSummary();
-                });
-            }
+            stockMap = val || {};
+            renderProducts();
+            renderAllSummary();
         });
 
         db.ref('logs').on('value', (snapshot) => {
             const val = snapshot.val() || {};
-            allLogsList = Object.values(val);
+            allLogsEntries = Object.entries(val).map(([key, data]) => ({ key, data }));
             renderAllSummary();
         });
+
+        function deleteSingleLog(logKey) {
+            const entry = allLogsEntries.find(e => e.key === logKey);
+            if (!entry) return;
+            const log = entry.data;
+            const delta = Number(log.delta) || 0;
+
+            if (!confirm(`確定要刪除呢條紀錄嗎？\n[${log.staff}] ${log.itemName} (${delta >= 0 ? '+' + delta : delta})`)) {
+                return;
+            }
+
+            if (log.itemId && stockMap[log.itemId]) {
+                const currentStock = Math.max(0, Math.floor(Number(stockMap[log.itemId].stock) || 0));
+                const revertedStock = Math.max(0, currentStock - delta);
+                db.ref(`stocks/${log.itemId}/stock`).set(revertedStock);
+            }
+            db.ref(`logs/${logKey}`).remove();
+        }
+
+        function clearAllTestData() {
+            if (!confirm("確定要清空所有點貨日誌同將所有貨品現存重設為 0 嗎？此動作無法復原！")) {
+                return;
+            }
+            db.ref('logs').remove();
+            db.ref('stocks').remove();
+        }
 
         function clearSearch() {
             document.getElementById('searchInput').value = '';
@@ -550,6 +554,7 @@
                 const hasPerBox = item.perBox && item.perBox > 0;
                 const isGift = !!item.isGift;
                 const isPromo = !!item.isPromo;
+                const isSupply = !!item.isSupply;
                 const currentRowStaff = rowStaffMap[item.id] !== undefined ? rowStaffMap[item.id] : defaultStaff;
 
                 let borderClass = 'border-red-700';
@@ -560,6 +565,9 @@
                 } else if (isPromo) {
                     borderClass = 'border-orange-500';
                     badgeClass = 'bg-orange-100 text-orange-800';
+                } else if (isSupply) {
+                    borderClass = 'border-teal-600';
+                    badgeClass = 'bg-teal-100 text-teal-800';
                 }
 
                 const card = document.createElement('div');
@@ -644,7 +652,7 @@
                 dateInput.value = getTodayStr();
             }
             const selectedDate = dateInput.value;
-            const dayLogs = allLogsList.filter(l => l.date === selectedDate);
+            const dayEntries = allLogsEntries.filter(e => e.data && e.data.date === selectedDate);
 
             const items = getMergedItems();
             const itemStats = {};
@@ -664,7 +672,8 @@
             let totalPlus = 0;
             let totalMinus = 0;
 
-            dayLogs.forEach(log => {
+            dayEntries.forEach(entry => {
+                const log = entry.data;
                 const delta = Number(log.delta) || 0;
                 if (delta > 0) totalPlus += delta;
                 if (delta < 0) totalMinus += Math.abs(delta);
@@ -705,14 +714,15 @@
 
             const list = document.getElementById('logList');
             list.innerHTML = '';
-            const reversedDayLogs = [...dayLogs].reverse();
+            const reversedDayEntries = [...dayEntries].reverse();
 
-            if (reversedDayLogs.length === 0) {
+            if (reversedDayEntries.length === 0) {
                 list.innerHTML = '<li class="p-4 text-center text-gray-400">所選日期暫無已確認的點貨紀錄</li>';
                 return;
             }
 
-            reversedDayLogs.forEach(log => {
+            reversedDayEntries.forEach(entry => {
+                const log = entry.data;
                 const delta = Number(log.delta) || 0;
                 const badgeClass = delta >= 0 ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800';
                 list.innerHTML += `
@@ -724,7 +734,12 @@
                             <span class="inline-block ${badgeClass} text-xs font-bold px-2 py-0.5 rounded ml-1">${delta >= 0 ? '+' + delta : delta}</span>
                             <p class="text-xs text-gray-600 mt-1">${log.detail}</p>
                         </div>
-                        <span class="text-xs text-gray-400 whitespace-nowrap">${log.time}</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs text-gray-400 whitespace-nowrap">${log.time}</span>
+                            <button onclick="deleteSingleLog('${entry.key}')" title="刪除此紀錄" class="text-gray-400 hover:text-red-600 text-xs px-1.5 py-0.5 rounded border border-gray-200">
+                                🗑
+                            </button>
+                        </div>
                     </li>
                 `;
             });
@@ -760,7 +775,9 @@
 
         function exportMovementCSV() {
             const selectedDate = document.getElementById('summaryDate').value || getTodayStr();
-            const dayLogs = allLogsList.filter(l => l.date === selectedDate);
+            const dayLogs = allLogsEntries
+                .filter(e => e.data && e.data.date === selectedDate)
+                .map(e => e.data);
             let csvContent = "\uFEFF日期,時間,點貨職員,Product Code,貨品名稱,加減數量,操作明細,當時結餘\n";
             dayLogs.forEach(row => {
                 csvContent += `"${row.date}","${row.time}","${row.staff}","${row.itemCode || ''}","${row.itemName}","${row.delta}","${row.detail}","${row.balance}"\n`;
@@ -788,4 +805,3 @@
     </script>
 </body>
 </html>
-```[cite: 5]
